@@ -1,10 +1,11 @@
-# Architecture - RTL8821 (RTL8821AE / RTL8821CE) for OS/2
+# Architecture - RTLWIFI (RTL8723AE / RTL8821AE / RTL8821CE / RTL8852AE) for OS/2
 
-This page describes the unified mixed 16/32-bit driver architecture (`RTL8821.OS2`) and the RTL8821AE back end
-(`src/rtw/`) in detail. The RTL8821CE back end (`src/rtw88/`, a different chip) has its own page:
-[RTL8821CE.md](RTL8821CE.md). Both back ends are linked into the single `RTL8821.OS2` binary and selected at run time
-in `src/rtl_mux.c` according to the PCI device ID found at INIT (`10EC:8821` -> `g_rtw_ops`; `10EC:C821` / `10EC:B821`
--> `g_r88_ops`).
+This page describes the unified mixed 16/32-bit driver architecture (`RTLWIFI.OS2`) and the RTL8821AE back end
+(`src/rtw/`) in detail. The other three back ends have their own pages:
+[RTL8723AE.md](RTL8723AE.md), [RTL8821CE.md](RTL8821CE.md), and [RTL8852AE.md](RTL8852AE.md). All four back ends
+are linked into the single `RTLWIFI.OS2` binary and selected at run time in `src/rtl_mux.c` according to the PCI
+device ID found at INIT (`10EC:8723` -> `g_r8723_ops`; `10EC:8821` -> `g_rtw_ops`; `10EC:C821` / `10EC:B821` ->
+`g_r88_ops`; `10EC:8852` / `10EC:A85A` -> `g_r89_ops`).
 
 ## 1. Big picture
 
@@ -17,21 +18,23 @@ in `src/rtl_mux.c` according to the PCI device ID found at INIT (`10EC:8821` -> 
          +------------- wlan/sta.c: scan table, join, keys, EAPOL, Ethernet <-> 802.11 ---------+
                                |  wlan/hw.h -> rtl_mux.c (hw_ops_t runtime dispatch)
          +---------------------+------------------------------------------------------------+
-         | rtw/   (RTL8821AE, 10EC:8821): rtw_io, rtw_hal, rtw_phy, rtw_trx, rtw_sta, tbl   |
-         | rtw88/ (RTL8821CE, 10EC:C821/B821): r88_io, r88_hal, r88_phy, r88_trx, r88_sta   |
+         | r8723/ (RTL8723AE, 10EC:8723):      r8723_io, _hal, _phy, _trx, _sta, _tbl       |
+         | rtw/   (RTL8821AE, 10EC:8821):      rtw_io,   _hal, _phy, _trx, _sta, _tbl       |
+         | rtw88/ (RTL8821CE, 10EC:C821/B821): r88_io,   _hal, _phy, _trx, _sta, _tbl       |
+         | rtw89/ (RTL8852AE, 10EC:8852/A85A): r89_io,   _fw,  _hal, _phy, _trx, _sta       |
          +---------------------+------------------------------------------------------------+
                                |
                 os2/pci.c (PCI config, flat BAR2 MMIO, IRQ entry, context hook)   os2/mem.c (flat KEE DMA, blob)
                                |
-                Realtek RTL8821AE or RTL8821CE (PCIe)
+                Realtek RTL8723AE / RTL8821AE / RTL8821CE / RTL8852AE (PCIe)
 ```
 
 One mixed 16/32-bit LX Physical Device Driver (`system os2v2 physdevice`), character device `WRND32$` (preceded by an
 internal `RTWHLP$` helper header used only during `CONFIG.SYS` `CMD_INIT` to bounce from Ring 3 to Ring 0, following
 `uniaud32`, MultiMac, and `psmedley/iwlwifi` `exp/mixed-16-32`). All 16-bit OS/2 and NDIS 2.0.1 entry points live in a
-small `DATA16`/`CODE16` shim (`startup16.asm`, `ndis16.asm`); all OS/2 plumbing, `wlan/sta.c`, `rtl_mux.c`, `rtw/*.c`,
-and `rtw88/*.c` run as flat 32-bit Ring-0 code (`CODE32`/`DGROUP`, permanently locked with `KernVMLock`) with no 64 KB
-segment limit.
+small `DATA16`/`CODE16` shim (`startup16.asm`, `ndis16.asm`); all OS/2 plumbing, `wlan/sta.c`, `rtl_mux.c`, and all
+four chipset back ends run as flat 32-bit Ring-0 code (`CODE32`/`DGROUP`, permanently locked with `KernVMLock`) with
+no 64 KB segment limit.
 
 `os2/` and `wlan/` come from the iwlwifi OS/2 driver (`psmedley/iwlwifi`, `exp/mixed-16-32` branch) with four
 adaptations: driver names and boot messages (`drv.h`, `strat.c`, `ndis16.asm`), `pci.c` maps the BAR the back end names
@@ -68,8 +71,8 @@ driver does (`rtl8821au/src/rtl_rx.c` in [OS2World/DRV-NET-RTLUSBWifi](https://g
   | BE TX ring (32 x 64 bytes) and 32 buffers of 1664 bytes | 2 KB + 52 KB | 256 / 64 |
   | management TX ring (8 x 64 bytes) and 8 buffers of 512 bytes | 512 bytes + 4 KB | 256 / 64 |
   | a 2-entry ring for the queues the driver does not use (VO, VI, BK, high, beacon) | 128 bytes | 256 |
-* The firmware file (28-31 KB for AE, 136 KB for CE) is kept in `g_fwblob` (os2/mem.c flat 64 KB blocks) and copied to the chip at bring-up.
-* Unified LX sizes: `DATA16` ~3 KB, `CODE16` ~1.2 KB, 32-bit `CGROUP` ~71 KB, 32-bit `DGROUP` ~83 KB (permanently locked via `KernVMLock`, holding both back ends and both register table sets).
+* The firmware file (11-23 KB for 8723AE, 28-31 KB for 8821AE, 136 KB for 8821CE, 1.9 MB for 8852AE) is kept in `g_fwblob` (os2/mem.c flat 64 KB blocks) and copied to the chip at bring-up.
+* Unified LX sizes: `DATA16` ~3.3 KB, `CODE16` ~1.3 KB, 32-bit `CGROUP` ~115 KB, 32-bit `DGROUP` ~105 KB (permanently locked via `KernVMLock`, holding all four back ends; 8852AE streams its tables from `g_fwblob`).
 
 ## 4. Execution contexts
 

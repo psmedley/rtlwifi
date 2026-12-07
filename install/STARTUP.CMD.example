@@ -1,12 +1,18 @@
 @echo off
-rem STARTUP.CMD lines for RTL8821.OS2 (unified Realtek RTL8821AE / RTL8821CE PCIe WiFi driver).
+rem STARTUP.CMD lines for RTLWIFI.OS2 (unified Realtek PCIe WiFi driver).
 rem The driver cannot read files during boot, so the firmware is copied into it once per boot:
+rem   RTL8723AE (PCI 10EC:8723, A-cut):   RTL8723A.FW  (rtlwifi/rtl8723fw.bin, 12 KB)
+rem   RTL8723AE (PCI 10EC:8723, B-cut):   RTL8723B.FW  (rtlwifi/rtl8723fw_B.bin, 23 KB)
 rem   RTL8821AE (PCI 10EC:8821):          RTL8821AE.FW (rtlwifi/rtl8821aefw_29.bin, 28 KB)
 rem   RTL8821CE (PCI 10EC:C821 / B821):   RTL8821CE.FW (rtw88/rtw8821c_fw.bin, 136 KB)
-rem You can keep only the line for your card, or keep both lines: the driver recognises which
-rem chipset is installed and cleanly ignores the firmware image for the other chipset.
+rem   RTL8852AE (PCI 10EC:8852 / A85A):   RTL8852AE.FW (rtw89/rtw8852a_fw-1.bin, 1.9 MB)
+rem You can keep only the line for your card, or keep all lines: the driver recognises which
+rem chipset (and A/B silicon cut on RTL8723AE) is installed and cleanly ignores other firmware images.
+if exist C:\IBMCOM\MACS\RTL8723A.FW  copy /b C:\IBMCOM\MACS\RTL8723A.FW  \DEV\WRND32$ > nul
+if exist C:\IBMCOM\MACS\RTL8723B.FW  copy /b C:\IBMCOM\MACS\RTL8723B.FW  \DEV\WRND32$ > nul
 if exist C:\IBMCOM\MACS\RTL8821AE.FW copy /b C:\IBMCOM\MACS\RTL8821AE.FW \DEV\WRND32$ > nul
 if exist C:\IBMCOM\MACS\RTL8821CE.FW copy /b C:\IBMCOM\MACS\RTL8821CE.FW \DEV\WRND32$ > nul
+if exist C:\IBMCOM\MACS\RTL8852AE.FW copy /b C:\IBMCOM\MACS\RTL8852AE.FW \DEV\WRND32$ > nul
 rem The adapter starts as soon as its firmware is in (a second or two), so the driver knows its
 rem real MAC before the protocol stack binds. Keep these lines BEFORE anything that runs NETBIND /
 rem LAN start, and before the Wireless LAN Monitor.

@@ -5,14 +5,14 @@
 [IBMLXCFG]
 
    TCPIP_NIF = TCPIP.NIF
-   RTL8821_NIF = RTL8821.NIF
+   RTLWIFI_NIF = RTLWIFI.NIF
 
 [TCPIP_NIF]
 
    DriverName = TCPIP$
-   Bindings = RTL8821_NIF
+   Bindings = RTLWIFI_NIF
 
-[RTL8821_NIF]
+[RTLWIFI_NIF]
 
    DriverName = WRND32$
 
@@ -20,9 +20,9 @@
    ; address at bind time, which can be before the firmware has run and the driver has read the eFuse.
    NETADDRESS = "000000000000"
 
-   ; Optional: which band to join on. AUTO (default) takes the strongest access point of the wanted SSID but prefers
-   ; 5 GHz when its signal is good (-65 dBm or better; a small preference down to -75), and falls back to 2.4 GHz once
-   ; if a join on 5 GHz fails. 5 = only 5 GHz access points, 2.4 = only 2.4 GHz ones.
+   ; Optional: which band to join on (dual-band adapters: RTL8821AE, RTL8821CE, RTL8852AE).
+   ; AUTO (default) takes the strongest access point of the wanted SSID, prefers 5 GHz when signal is good
+   ; (-65 dBm or better), and falls back to 2.4 GHz if a join on 5 GHz fails. 5 = 5 GHz only, 2.4 = 2.4 GHz only.
    ; BAND = 5
 
    ; Optional: join only an access point on this primary channel (testing).
@@ -31,13 +31,10 @@
    ; Optional: receive aggregation (A-MPDU), 0 or 1 (default 1). Set 0 to compare, or if downloads stall.
    ; AMPDU = 0
 
-   ; Widest channel to join on the RTL8821CE: 20, 40 or 80 (MHz), default 80 (the RTL8821AE always runs 20 MHz).
-   ; Set 20 if a link with a 40 / 80 MHz access point is unstable.
+   ; Widest channel to join on RTL8821CE and RTL8852AE: 20, 40 or 80 (MHz), default 80
+   ; (RTL8723AE and RTL8821AE always run 20 MHz). Set 20 if a link with a 40 / 80 MHz AP is unstable.
    ; MAXWIDTH = 20
 
    ; Optional: 0 turns off MSI (legacy IRQ is used) or Resource Manager registration (default 1 for both).
    ; MSI = 0
    ; RM = 0
-
-   ; Both adapters are one-stream stations in this driver: STREAMS, AGGTX, RATEADAPT and POWERSAVE
-   ; (options of the iwlwifi driver this one shares its OS/2 layer with) are read but change nothing here.

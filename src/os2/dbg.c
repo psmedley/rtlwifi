@@ -143,7 +143,7 @@ void dd_dev_close(USHORT sfn)
    g_wr_kindlast = g_wr_kind;
    g_wr_errlast = g_wr_err;
    if (g_wr_kind == K_WRONGFW) {
-      tstr("[firmware copy ignored: image is for the other RTL8821 chipset]"); tnl();
+      tstr("[firmware copy ignored: image is for another Realtek chipset]"); tnl();
    } else if (g_wr_kind == K_FW && g_wr_ign) {
       tstr("[firmware copy ignored: the adapter is running]"); tnl();
    } else if (g_wr_kind == K_FW) {
@@ -176,7 +176,7 @@ void dd_dev_write(USHORT sfn, ULONG phys, USHORT n)
    nic_lock();
    g_wr_n++;
    if (sfn != g_wr_sfn) {
-      UCHAR  head[32];
+      UCHAR  head[96];
       USHORT k = (n < sizeof(head)) ? n : (USHORT)sizeof(head);
 
       g_wr_streams++;

@@ -419,8 +419,8 @@ void rm_register(void)
    if (idc_setup() || drv_find("RESMGR$ ", (USHORT *)(rb_lin + 256)))
       return;
    g_rm_stage = 2;
-   rb_str(RB_NAME, "RTL8821.OS2");
-   rb_str(RB_DESC, "Realtek RTL8821AE/CE WiFi NDIS driver");
+   rb_str(RB_NAME, DRV_NAME ".OS2");
+   rb_str(RB_DESC, DRV_DESC);
    rb_str(RB_VEND, "psmedley");
    rb_str(RB_ADESC, hw_name());
    rb_wr32(RB_DRV + 0, rb_far + RB_NAME);             /* DrvrName     */

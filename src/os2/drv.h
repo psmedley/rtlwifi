@@ -1,20 +1,20 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * drv.h - OS/2 services shared by every module of the mixed 16/32-bit RTL8821AE/CE driver.
+ * drv.h - OS/2 services shared by every module of the mixed 16/32-bit Realtek WiFi driver (RTLWIFI.OS2).
  */
 #ifndef DRV_H
 #define DRV_H
 
 #include "os2dd.h"
 
-#define DRV_NAME        "RTL8821"
-#define DRV_CHIP        "Realtek RTL8821AE / RTL8821CE"
-#define DRV_VERSION     "0.0.16"
+#define DRV_NAME        "RTLWIFI"
+#define DRV_CHIP        "Realtek PCIe WiFi (RTL8723AE / RTL8821AE / RTL8821CE / RTL8852AE)"
+#define DRV_VERSION     "0.1.0"
 #define DRV_BUILD       "mixed16/32"
-#define DRV_NIF         "RTL8821_NIF"
-#define DRV_NIF_LC      "rtl8821_nif"
-#define DRV_NIF_FILE    "RTL8821.NIF"
-#define DRV_DESC        "Realtek RTL8821AE/CE PCIe WLAN (OS/2 native)"
+#define DRV_NIF         "RTLWIFI_NIF"
+#define DRV_NIF_LC      "rtlwifi_nif"
+#define DRV_NIF_FILE    "RTLWIFI.NIF"
+#define DRV_DESC        "Realtek PCIe WLAN (OS/2 native)"
 
 #ifndef TRACE
 #define TRACE 1

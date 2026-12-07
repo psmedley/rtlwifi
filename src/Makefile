@@ -4,8 +4,11 @@
 # Native build on OS/2 / ArcaOS:  build.cmd
 #
 # One driver binary comes out of this tree:
-#   RTL8821.OS2   Realtek RTL8821AE (PCI 10EC:8821, back end rtw/) AND
-#                 Realtek RTL8821CE (PCI 10EC:C821, B821, back end rtw88/),
+#   RTLWIFI.OS2   Unified Realtek PCIe WiFi driver:
+#                 RTL8821AE (PCI 10EC:8821,       back end rtw/)
+#                 RTL8821CE (PCI 10EC:C821/B821,  back end rtw88/)
+#                 RTL8723AE (PCI 10EC:8723,       back end r8723/)
+#                 RTL8852AE (PCI 10EC:8852/A85A,  back end rtw89/)
 #                 dispatched at run time through rtl_mux.c.
 CFLAGS = -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan
 AFLAGS = -5p -bt=os2 -zq -i=os2
@@ -16,14 +19,16 @@ WLANC  = sta
 MUXC   = rtl_mux
 RTWC   = rtw_io rtw_hal rtw_phy rtw_trx rtw_sta rtw_tbl
 R88C   = r88_io r88_hal r88_phy r88_trx r88_sta r88_tbl
+R8723C = r8723_io r8723_hal r8723_phy r8723_trx r8723_sta r8723_tbl
+R89C   = r89_io r89_fw r89_trx r89_phy r89_hal r89_sta
 HDRS   = os2/kee.h os2/drv.h os2/os2dd.h os2/ndis.h wlan/hw.h wlan/wlan.h
 
-OBJS   = $(addprefix obj/,$(addsuffix .obj,$(ASM) $(OS2C) $(WLANC) $(MUXC) $(RTWC) $(R88C)))
+OBJS   = $(addprefix obj/,$(addsuffix .obj,$(ASM) $(OS2C) $(WLANC) $(MUXC) $(RTWC) $(R88C) $(R8723C) $(R89C)))
 
-all: RTL8821.OS2
+all: RTLWIFI.OS2
 
-RTL8821.OS2: obj $(OBJS) rtl8821.lnk
-	wlink @rtl8821.lnk
+RTLWIFI.OS2: obj $(OBJS) rtlwifi.lnk
+	wlink @rtlwifi.lnk
 
 obj:
 	mkdir -p obj
@@ -46,7 +51,13 @@ obj/%.obj: rtw/%.c $(HDRS) rtw/rtw.h
 obj/%.obj: rtw88/%.c $(HDRS) rtw88/r88.h
 	wcc386 $(CFLAGS) -i=rtw88 -fo=$@ $<
 
+obj/%.obj: r8723/%.c $(HDRS) r8723/r8723.h
+	wcc386 $(CFLAGS) -i=r8723 -fo=$@ $<
+
+obj/%.obj: rtw89/%.c $(HDRS) rtw89/r89.h
+	wcc386 $(CFLAGS) -i=rtw89 -fo=$@ $<
+
 clean:
-	rm -rf obj RTL8821.OS2 RTL8821.map
+	rm -rf obj RTLWIFI.OS2 RTLWIFI.map RTL8821.OS2 RTL8821.map
 
 .PHONY: all clean

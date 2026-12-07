@@ -58,7 +58,7 @@ gCCT:
         dw 0                            ; reserved
         db 0, 11                        ; majorV, minorV
         dd 1                            ; CCTFLAG_BINDING_UPPER
-        db 'RTL8821_NIF', 0, 0, 0, 0, 0 ; 16-byte NDIS module name
+        db 'RTLWIFI_NIF', 0, 0, 0, 0, 0 ; 16-byte NDIS module name
         db 1, 1, 0, 0                   ; protocolUpp, interfaceUpp, protocolLow, interfaceLow
         dw 0                            ; moduleID (filled by PROTMAN$)
         dw seg DATA16                   ; moduleDS
@@ -147,7 +147,7 @@ g_indicate      db 0
                 db 0                    ; pad to word boundary
 
 ; ---- Adapter description string (pointed to by gSCT.pVendAdDescr) ------------------------
-gAdapterDescr   db 'Realtek RTL8821AE/CE PCIe WLAN (OS/2 native)', 0
+gAdapterDescr   db 'Realtek PCIe WLAN (OS/2 native)', 0
 
 ; ---- PROTMAN$ registration scratch (Ring-3 INIT only) ------------------------------------
 szProtman       db '\DEV\PROTMAN$', 0

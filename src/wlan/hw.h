@@ -39,6 +39,8 @@ typedef struct hw_ops_s {
 
 extern const hw_ops_t g_rtw_ops;                /* RTL8821AE back end (src/rtw/)                     */
 extern const hw_ops_t g_r88_ops;                /* RTL8821CE back end (src/rtw88/)                   */
+extern const hw_ops_t g_r8723_ops;              /* RTL8723AE back end (src/r8723/)                   */
+extern const hw_ops_t g_r89_ops;                /* RTL8852AE back end (src/rtw89/)                   */
 
 /* ---- identity ------------------------------------------------------------------------------------- */
 int    hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev); /* INIT: 1 = supported    */

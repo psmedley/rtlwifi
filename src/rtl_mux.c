@@ -1,31 +1,42 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * rtl_mux.c - Runtime chipset dispatcher unifying the RTL8821AE (src/rtw/) and
- * RTL8821CE (src/rtw88/) back ends into a single RTL8821.OS2 driver binary.
+ * rtl_mux.c - Runtime chipset dispatcher unifying all Realtek PCIe WiFi back ends
+ * into a single RTLWIFI.OS2 driver binary.
  *
  * At INIT, pci_find() probes each PCI function through hw_pci_match():
- *   - 10EC:8821        -> selects g_rtw_ops (RTL8821AE, rtlwifi-based back end)
- *   - 10EC:C821 / B821 -> selects g_r88_ops (RTL8821CE, rtw88-based back end)
+ *   - 10EC:8821        -> g_rtw_ops   (RTL8821AE, rtlwifi back end, src/rtw/)
+ *   - 10EC:C821 / B821 -> g_r88_ops   (RTL8821CE, rtw88 back end,   src/rtw88/)
+ *   - 10EC:8723        -> g_r8723_ops (RTL8723AE, rtlwifi back end, src/r8723/)
+ *   - 10EC:8852 / A85A -> g_r89_ops   (RTL8852AE, rtw89 back end,   src/rtw89/)
  * All subsequent hw_* calls forward directly to the selected operations table.
  */
 #include "drv.h"
 
 USHORT g_hw_ready, g_hw_failed, g_hw_state;
 UCHAR  g_hw_mac[6];
-UCHAR  g_hw_nss = 1;                            /* both RTL8821AE and RTL8821CE are 1T1R (1 stream) */
+UCHAR  g_hw_nss = 1;
+
+static const hw_ops_t *const g_backends[] = {
+   &g_rtw_ops,
+   &g_r88_ops,
+   &g_r8723_ops,
+   &g_r89_ops,
+};
+#define N_BACKENDS (sizeof(g_backends) / sizeof(g_backends[0]))
 
 static const hw_ops_t *g_hw;
-static char *g_unmatched_name = "no Realtek RTL8821AE / RTL8821CE adapter";
+static char *g_unmatched_name = "no supported Realtek PCIe WiFi adapter";
 
 int hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev)
 {
-   if (g_rtw_ops.pci_match(ven, dev, subven, subdev)) {
-      g_hw = &g_rtw_ops;
-      return 1;
-   }
-   if (g_r88_ops.pci_match(ven, dev, subven, subdev)) {
-      g_hw = &g_r88_ops;
-      return 1;
+   USHORT i;
+
+   for (i = 0; i < N_BACKENDS; i++) {
+      g_hw_nss = 1;
+      if (g_backends[i]->pci_match(ven, dev, subven, subdev)) {
+         g_hw = g_backends[i];
+         return 1;
+      }
    }
    if (!g_hw && ven == 0x10EC && dev == 0x8812)
       g_unmatched_name = "Realtek RTL8812AE (2x2): recognised, not supported by this driver";
@@ -39,7 +50,7 @@ char *hw_name(void)
 
 char *hw_fw_name(void)
 {
-   return g_hw ? g_hw->fw_name() : "RTL8821AE.FW or RTL8821CE.FW";
+   return g_hw ? g_hw->fw_name() : "RTL8723B.FW / RTL8821AE.FW / RTL8821CE.FW / RTL8852AE.FW";
 }
 
 int hw_fw_is_mine(UCHAR *head, USHORT n)
@@ -49,12 +60,15 @@ int hw_fw_is_mine(UCHAR *head, USHORT n)
 
 int hw_fw_is_other(UCHAR *head, USHORT n)
 {
-   const hw_ops_t *other;
+   USHORT i;
 
    if (!g_hw)
       return 0;
-   other = (g_hw == &g_rtw_ops) ? &g_r88_ops : &g_rtw_ops;
-   return other->fw_is_mine(head, n);
+   for (i = 0; i < N_BACKENDS; i++) {
+      if (g_backends[i] != g_hw && g_backends[i]->fw_is_mine(head, n))
+         return 1;
+   }
+   return 0;
 }
 
 UCHAR hw_vendor_oui(USHORT i)

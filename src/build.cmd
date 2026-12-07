@@ -1,8 +1,8 @@
 @echo off
 rem SPDX-License-Identifier: GPL-2.0-only
-rem Build unified mixed 16/32-bit RTL8821.OS2 (RTL8821AE + RTL8821CE) on OS/2 / ArcaOS
-rem with Open Watcom 2.0 (wcc386, wasm, wlink).
-rem usage: build    (run in rtl8821\src; objects go to obj\, the driver to RTL8821.OS2)
+rem Build unified mixed 16/32-bit RTLWIFI.OS2 (RTL8723AE + RTL8821AE + RTL8821CE + RTL8852AE)
+rem on OS/2 / ArcaOS with Open Watcom 2.0 (wcc386, wasm, wlink).
+rem usage: build    (run in src\; objects go to obj\, the driver to RTLWIFI.OS2)
 if "%WATCOM%"=="" set WATCOM=C:\WATCOM
 set PATH=%WATCOM%\binp;%PATH%
 set beginlibpath=%WATCOM%\binp\dll
@@ -14,4 +14,6 @@ for %%f in (sta) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff 
 for %%f in (rtl_mux) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -fo=obj\%%f.obj %%f.c
 for %%f in (rtw_io rtw_hal rtw_phy rtw_trx rtw_sta rtw_tbl) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -i=rtw -fo=obj\%%f.obj rtw\%%f.c
 for %%f in (r88_io r88_hal r88_phy r88_trx r88_sta r88_tbl) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -i=rtw88 -fo=obj\%%f.obj rtw88\%%f.c
-wlink @rtl8821.lnk
+for %%f in (r8723_io r8723_hal r8723_phy r8723_trx r8723_sta r8723_tbl) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -i=r8723 -fo=obj\%%f.obj r8723\%%f.c
+for %%f in (r89_io r89_fw r89_trx r89_phy r89_hal r89_sta) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=wlan -i=rtw89 -fo=obj\%%f.obj rtw89\%%f.c
+wlink @rtlwifi.lnk

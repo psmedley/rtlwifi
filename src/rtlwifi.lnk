@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# wlink directives for RTL8821.OS2 (unified mixed 16/32-bit OS/2 LX Physical Device Driver
-# for Realtek RTL8821AE and RTL8821CE).
+# wlink directives for RTLWIFI.OS2 (unified mixed 16/32-bit OS/2 LX Physical Device Driver
+# for Realtek PCIe WiFi adapters: RTL8723AE, RTL8821AE, RTL8821CE, RTL8852AE).
 # Modeled on uniaud32, MultiMac, and psmedley/iwlwifi (exp/mixed-16-32):
 #   Object 1: DATA16 (device headers RTWHLP$ -> WRND32$ at offset 0, NDIS 2.0.1 tables)
 #   Object 2: CODE16 (16-bit stubs, Ring-3 INIT helper, NDIS thunks, DevHlp trampoline)
@@ -8,10 +8,10 @@
 #   Object 4: DGROUP (32-bit flat data/BSS, KernVMLock'd)
 # startup16.obj MUST be first, end16.obj MUST be last.
 system os2v2 physdevice
-name RTL8821.OS2
-option quiet,map=RTL8821.map,verbose,caseexact,int,tog,dosseg,eliminate,nodefaultlibs,alignment=16
-option modname='RTL8821'
-option description '@#psmedley:0.0.16#@##1## 04 Dec 2026 18:00:00     ARCAOS-DEV::en:US:2:::@@Realtek RTL8821AE/CE (mixed 16/32) PCIe WiFi driver for OS/2 and ArcaOS'
+name RTLWIFI.OS2
+option quiet,map=RTLWIFI.map,verbose,caseexact,int,tog,dosseg,eliminate,nodefaultlibs,alignment=16
+option modname='RTLWIFI'
+option description '@#psmedley:0.1.0#@##1## 07 Dec 2026 14:00:00     ARCAOS-DEV::en:US:2:::@@Realtek PCIe WiFi (mixed 16/32) driver for OS/2 and ArcaOS'
 segment class 'DATA16' shared
 segment class 'DATA'   shared
 segment class 'CONST'  shared
@@ -61,6 +61,18 @@ file obj/r88_phy.obj
 file obj/r88_trx.obj
 file obj/r88_sta.obj
 file obj/r88_tbl.obj
+file obj/r8723_io.obj
+file obj/r8723_hal.obj
+file obj/r8723_phy.obj
+file obj/r8723_trx.obj
+file obj/r8723_sta.obj
+file obj/r8723_tbl.obj
+file obj/r89_io.obj
+file obj/r89_fw.obj
+file obj/r89_trx.obj
+file obj/r89_phy.obj
+file obj/r89_hal.obj
+file obj/r89_sta.obj
 file obj/sta.obj
 file obj/ndis.obj
 file obj/genmac.obj
