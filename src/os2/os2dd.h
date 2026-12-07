@@ -97,15 +97,29 @@ typedef struct {
 #define INIT16_GDT_MAX  16
 #define INIT16_PBUF_SZ  256
 #define INIT16_MBUF_SZ  1024
+#define INIT16_FBUF_SZ  4096    /* 4 KB firmware read chunk buffer in DATA16              */
+#define INIT16_PATH_SZ  64      /* "C:\IBMCOM\MACS\<file>" (+2 is boot-drive-relative)    */
 typedef struct {
    USHORT init_rc;
    USHORT init_stop;
    USHORT ndis_reg_rc;
    USHORT proto_len;
    USHORT msg_len;
+   USHORT opt_f;                /* out from INIT32_: 0=off (/NOFW), 1..3=/F1../F3         */
+   USHORT fw_alt_mode;          /* out from INIT32_: 0=none, 1=fallback->1, 2=slot 2      */
+   USHORT fw_kind;              /* in to FW_FEED32_: 1=primary blob, 2=secondary blob     */
+   USHORT fw_len;               /* in to FW_FEED32_: 0xFFFF=begin, 1..4096=data, 0=eof    */
+   USHORT fw_rc;                /* out from FW_FEED32_: 0=ok, non-zero=Ring-0 error       */
+   USHORT fw_open_rc;           /* in to INIT32_DONE_: DOSOPEN rc for file 1              */
+   USHORT fw_err;               /* in to INIT32_DONE_: read/alloc rc for file 1           */
+   USHORT fw2_open_rc;          /* in to INIT32_DONE_: DOSOPEN rc for file 2              */
+   USHORT fw2_err;              /* in to INIT32_DONE_: read/alloc rc for file 2           */
    USHORT gdt_sels[INIT16_GDT_MAX];
+   char   fw_path1[INIT16_PATH_SZ];
+   char   fw_path2[INIT16_PATH_SZ];
    char   proto_buf[INIT16_PBUF_SZ];
    char   msg_buf[INIT16_MBUF_SZ];
+   UCHAR  fw_buf[INIT16_FBUF_SZ];
 } INIT16_SHARED;
 
 #pragma pack(pop)

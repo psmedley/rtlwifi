@@ -53,6 +53,11 @@ char *hw_fw_name(void)
    return g_hw ? g_hw->fw_name() : "RTL8723B.FW / RTL8821AE.FW / RTL8821CE.FW / RTL8852AE.FW";
 }
 
+USHORT hw_boot_fw_files(const char **f1, const char **f2)
+{
+   return g_hw ? g_hw->boot_fw_files(f1, f2) : 0;
+}
+
 int hw_fw_is_mine(UCHAR *head, USHORT n)
 {
    return g_hw ? g_hw->fw_is_mine(head, n) : 0;
@@ -86,6 +91,7 @@ void   hw_service(void)                                          { if (g_hw) g_h
 int    hw_wait(USHORT *flag, USHORT ms)                          { return g_hw ? g_hw->wait(flag, ms) : -1; }
 USHORT hw_irq(void)                                              { return g_hw ? g_hw->irq() : 0; }
 void   hw_hook(void)                                             { if (g_hw) g_hw->hook(); }
+void   hw_irq_enable(void)                                       { if (g_hw) g_hw->irq_enable(); }
 void   hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), void (*nl)(void))
 {
    if (g_hw) g_hw->status(ps, ph, nl);

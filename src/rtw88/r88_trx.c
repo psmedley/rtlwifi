@@ -129,6 +129,9 @@ void r88_trx_setup(void)
 /* ---- interrupts ---------------------------------------------------------------------------------------------- */
 void r88_irq_enable(void)
 {
+   rtw_w32(REG_HISR0, 0xFFFFFFFFUL);
+   rtw_w32(REG_HISR1, 0xFFFFFFFFUL);
+   rtw_w32(REG_HISR3, 0xFFFFFFFFUL);
    g_irq_masked = 0;
    g_irq_en = 1;
    rtw_w32(REG_HIMR0, g_imr0);

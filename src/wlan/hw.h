@@ -16,6 +16,7 @@ typedef struct hw_ops_s {
    int    (*pci_match)(USHORT ven, USHORT dev, USHORT subven, USHORT subdev);
    char  *(*name)(void);
    char  *(*fw_name)(void);
+   USHORT (*boot_fw_files)(const char **f1, const char **f2);
    int    (*fw_is_mine)(UCHAR FAR *head, USHORT n);
    int    (*up)(void);
    void   (*down)(void);
@@ -23,6 +24,7 @@ typedef struct hw_ops_s {
    int    (*wait)(USHORT *flag, USHORT ms);
    USHORT (*irq)(void);
    void   (*hook)(void);
+   void   (*irq_enable)(void);
    void   (*status)(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), void (*nl)(void));
    int    (*cmd)(char *c);
    int    (*scan)(void);
@@ -46,6 +48,7 @@ extern const hw_ops_t g_r89_ops;                /* RTL8852AE back end (src/rtw89
 int    hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev); /* INIT: 1 = supported    */
 char  *hw_name(void);                           /* the adapter's name (after a match)                */
 char  *hw_fw_name(void);                        /* the firmware file the device needs                */
+USHORT hw_boot_fw_files(const char **f1, const char **f2); /* boot filenames + alt_mode (0/1/2)      */
 int    hw_fw_is_mine(UCHAR FAR *head, USHORT n);   /* 1 = firmware for the active chipset            */
 int    hw_fw_is_other(UCHAR FAR *head, USHORT n);  /* 1 = firmware for another supported chipset     */
 UCHAR  hw_vendor_oui(USHORT i);                 /* OID_GEN_VENDOR_ID bytes 0..2                      */
@@ -63,6 +66,7 @@ void   hw_service(void);                        /* process completed work: never
 int    hw_wait(USHORT *flag, USHORT ms);        /* service until *flag != 0; 0 = set, -1 = timeout   */
 USHORT hw_irq(void);                            /* INTERRUPT TIME: 1 = ours (device masked)          */
 void   hw_hook(void);                           /* context hook: service, then unmask the interrupt  */
+void   hw_irq_enable(void);                     /* clear sticky cause bits and unmask hardware IRQs  */
 void   hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), void (*nl)(void));
 int    hw_cmd(char *c);                         /* a debug command line the back end knows: 1 = ok   */
 

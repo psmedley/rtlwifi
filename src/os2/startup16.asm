@@ -46,6 +46,7 @@ RP_STATUS         equ 3
 RP_INIT_DEVHLP    equ 14
 RP_INIT_CODEEND   equ 14
 RP_INIT_DATAEND   equ 16
+RP_IOCTL_FUNC     equ 14
 
 ; DosOpen flags (16-bit Ring-3 INIT API)
 OPEN_EXISTS       equ 00001h
@@ -55,6 +56,7 @@ OPEN_MODE_RO      equ 00040h    ; OPEN_SHARE_DENYNONE | OPEN_ACCESS_READONLY
 CODE32 segment
         extrn INIT32_             : far
         extrn PI_FEED32_          : far
+        extrn FW_FEED32_          : far
         extrn INIT32_DONE_        : far
         extrn STRATEGY32_         : far
         extrn IRQ32_              : far
@@ -120,15 +122,27 @@ fOpen           dw 0
 ; Shared INIT data block (layout MUST match INIT16_SHARED in os2dd.h)
         public init16_base
 init16_base:
-init16_rc       dw 0                    ; out from INIT32_: 0 = ok, else status word
-init16_stop     dw 0                    ; out from INIT32_: non-zero if /S1..S4 stopped early
-init16_ndis_rc  dw 0                    ; in to INIT32_DONE_: PROTMAN$ register rc (0 = ok)
-init16_plen     dw 0                    ; bytes in init16_pbuf for PI_FEED32_
-init16_mlen     dw 0                    ; bytes accumulated in init16_mbuf for DosWrite
+init16_rc          dw 0                 ; out from INIT32_: 0 = ok, else status word
+init16_stop        dw 0                 ; out from INIT32_: non-zero if /S1..S4 stopped early
+init16_ndis_rc     dw 0                 ; in to INIT32_DONE_: PROTMAN$ register rc (0 = ok)
+init16_plen        dw 0                 ; bytes in init16_pbuf for PI_FEED32_
+init16_mlen        dw 0                 ; bytes accumulated in init16_mbuf for DosWrite
+init16_opt_f       dw 0                 ; out from INIT32_: 0=off (/NOFW), 1..3=/F1../F3
+init16_fw_alt_mode dw 0                 ; out from INIT32_: 0=none, 1=fallback->1, 2=slot 2
+init16_fw_kind     dw 0                 ; in to FW_FEED32_: 1=primary blob, 2=secondary blob
+init16_fw_len      dw 0                 ; in to FW_FEED32_: 0FFFFh=begin, 1..4096=data, 0=eof
+init16_fw_rc       dw 0                 ; out from FW_FEED32_: 0=ok, non-zero=Ring-0 error
+init16_fw_open_rc  dw 0                 ; in to INIT32_DONE_: DOSOPEN rc for file 1
+init16_fw_err      dw 0                 ; in to INIT32_DONE_: read/alloc rc for file 1
+init16_fw2_open_rc dw 0                 ; in to INIT32_DONE_: DOSOPEN rc for file 2
+init16_fw2_err     dw 0                 ; in to INIT32_DONE_: read/alloc rc for file 2
         public init16_gdt_sels
-init16_gdt_sels dw 16 dup (0)           ; 16:16 scratch array for AllocGDTSelector
-init16_pbuf     db 256 dup (0)          ; PROTOCOL.INI read chunk
-init16_mbuf     db 1024 dup (0)         ; boot banner output buffer
+init16_gdt_sels    dw 16 dup (0)        ; 16:16 scratch array for AllocGDTSelector
+init16_fw_path1    db 64 dup (0)        ; "C:\IBMCOM\MACS\<primary>" (+2 is "\IBMCOM\...")
+init16_fw_path2    db 64 dup (0)        ; "C:\IBMCOM\MACS\<alt/second>" (+2 is "\IBMCOM\...")
+init16_pbuf        db 256 dup (0)       ; PROTOCOL.INI read chunk
+init16_mbuf        db 1024 dup (0)      ; boot banner output buffer
+init16_fbuf        db 4096 dup (0)      ; firmware read chunk buffer (4 KB)
 
 ; ACPI.PSD IDC (ACPICA$): attach record filled by DevHlp AttachDD (ofs/cs real, ofs/cs prot, ds real, ds prot),
 ; and the fixed request packet that returns the PSD function-table pointer at offset 13h.
@@ -219,8 +233,14 @@ help_stub_strategy proc far
         jmp     short @@h_ok
 
 @@h_ioctl:
-        ; Ring-0 feed of PROTOCOL.INI chunk already sitting in DATA16:init16_pbuf
+        cmp     byte ptr es:[bx + RP_IOCTL_FUNC], 2
+        je      short @@h_fw_feed
+        ; func 1: Ring-0 feed of PROTOCOL.INI chunk already sitting in DATA16:init16_pbuf
         call    far ptr FLAT:PI_FEED32_
+        jmp     short @@h_ok
+@@h_fw_feed:
+        ; func 2: Ring-0 feed of firmware chunk already sitting in DATA16:init16_fbuf
+        call    far ptr FLAT:FW_FEED32_
         jmp     short @@h_ok
 
 @@h_close:
@@ -344,7 +364,7 @@ device_init proc near
         push    dword ptr 0
         call    DOSOPEN
         cmp     ax, 0
-        jne     @@close_help
+        jne     @@fw_load
 
 @@ini_loop:
         push    word ptr [bp - 6]               ; hIni
@@ -374,6 +394,43 @@ device_init proc near
 @@ini_close:
         push    word ptr [bp - 6]
         call    DOSCLOSE
+
+@@fw_load:
+        ; 3b. Read chip-specific firmware file(s) from disk into Ring-0 KernVMAlloc blobs
+        cmp     word ptr init16_opt_f, 0
+        je      @@close_help
+
+        mov     si, offset DATA16:init16_fw_path1
+        mov     di, word ptr [bp - 2]           ; hHelp
+        mov     ax, 1                           ; primary blob (g_fwblob)
+        call    init16_load_file
+        mov     word ptr init16_fw_open_rc, ax
+        mov     word ptr init16_fw_err, dx
+
+        mov     ax, word ptr init16_fw_alt_mode
+        cmp     ax, 0
+        je      @@close_help
+        cmp     ax, 1
+        je      @@fw_fallback
+        ; mode 2: always load secondary file into slot 2 (e.g. RTL8723A.FW alongside RTL8723B.FW)
+        mov     si, offset DATA16:init16_fw_path2
+        mov     di, word ptr [bp - 2]
+        mov     ax, 2
+        call    init16_load_file
+        mov     word ptr init16_fw2_open_rc, ax
+        mov     word ptr init16_fw2_err, dx
+        jmp     @@close_help
+
+@@fw_fallback:
+        ; mode 1: only try alternate file into slot 1 if primary DOSOPEN failed (e.g. RTL8821AU.FW)
+        cmp     word ptr init16_fw_open_rc, 0
+        je      @@close_help
+        mov     si, offset DATA16:init16_fw_path2
+        mov     di, word ptr [bp - 2]
+        mov     ax, 1
+        call    init16_load_file
+        mov     word ptr init16_fw2_open_rc, ax
+        mov     word ptr init16_fw2_err, dx
 
 @@close_help:
         ; 4. Close RTWHLP$ -> triggers Ring-0 INIT32_DONE_ (flushes PROTOCOL.INI + builds banner)
@@ -410,6 +467,148 @@ device_init proc near
         leave
         ret
 device_init endp
+
+; ---- Ring-3 firmware file loader (runs inside WRND32$ CMD_INIT at CPL 3) -----------------
+; Input:
+;   SI = offset in DATA16 of "C:\IBMCOM\MACS\<file>" (SI+2 is boot-drive-relative "\IBMCOM\...")
+;   DI = hHelp (open handle to RTWHLP$)
+;   AX = fw_kind (1 = primary blob, 2 = secondary blob)
+; Output:
+;   AX = DOSOPEN rc (0 = opened, non-zero = failed to open)
+;   DX = read/Ring-0 error rc (0 = ok)
+; Local frame:
+;   [bp-2] hFile
+;   [bp-4] usAction
+;   [bp-6] cbRead
+;   [bp-8] openRc1
+        align 2
+init16_load_file proc near
+        enter   8, 0
+        push    si
+        push    di
+
+        mov     word ptr init16_fw_kind, ax
+        mov     word ptr init16_fw_rc, 0
+        xor     dx, dx
+
+        cmp     byte ptr [si], 0
+        jne     @@lf_try1
+        mov     ax, 0FFFFh
+        jmp     @@lf_ret
+
+@@lf_try1:
+        ; 1. Try boot-drive-relative path at SI+2 ("\IBMCOM\MACS\<file>")
+        mov     ax, si
+        add     ax, 2
+        push    seg DATA16
+        push    ax
+        push    ss
+        lea     ax, [bp - 2]
+        push    ax
+        push    ss
+        lea     ax, [bp - 4]
+        push    ax
+        push    dword ptr 0
+        push    word ptr 0
+        push    word ptr OPEN_EXISTS
+        push    word ptr OPEN_MODE_RO
+        push    dword ptr 0
+        call    DOSOPEN
+        cmp     ax, 0
+        je      @@lf_opened
+
+        ; 2. Save primary DOSOPEN rc and retry with "C:" prefix at SI
+        mov     word ptr [bp - 8], ax
+        push    seg DATA16
+        push    si
+        push    ss
+        lea     ax, [bp - 2]
+        push    ax
+        push    ss
+        lea     ax, [bp - 4]
+        push    ax
+        push    dword ptr 0
+        push    word ptr 0
+        push    word ptr OPEN_EXISTS
+        push    word ptr OPEN_MODE_RO
+        push    dword ptr 0
+        call    DOSOPEN
+        cmp     ax, 0
+        je      @@lf_opened
+
+        mov     ax, word ptr [bp - 8]
+        xor     dx, dx
+        jmp     @@lf_ret
+
+@@lf_opened:
+        ; 3. Send BEGIN marker (fw_len = 0FFFFh) -> Ring-0 calls blob_reset(b)
+        mov     word ptr init16_fw_len, 0FFFFh
+        mov     word ptr init16_fw_rc, 0
+        push    dword ptr 0
+        push    dword ptr 0
+        push    word ptr 0002h                  ; func = 02h (FW_FEED)
+        push    word ptr 0099h                  ; cat  = 99h
+        push    di                              ; hHelp
+        call    DOSDEVIOCTL
+        cmp     word ptr init16_fw_rc, 0
+        jne     @@lf_close
+
+@@lf_loop:
+        ; 4. Read 4 KB chunk into DATA16:init16_fbuf
+        push    word ptr [bp - 2]               ; hFile
+        push    seg DATA16
+        push    offset DATA16:init16_fbuf
+        push    word ptr 4096
+        push    ss
+        lea     ax, [bp - 6]                    ; &cbRead
+        push    ax
+        call    DOSREAD
+        cmp     ax, 0
+        je      @@lf_read_ok
+        or      ax, 8000h
+        mov     word ptr init16_fw_rc, ax
+        jmp     @@lf_close
+
+@@lf_read_ok:
+        mov     ax, word ptr [bp - 6]
+        or      ax, ax
+        jz      @@lf_eof
+
+        ; Stream chunk to Ring-0 FW_FEED32_
+        mov     word ptr init16_fw_len, ax
+        push    dword ptr 0
+        push    dword ptr 0
+        push    word ptr 0002h
+        push    word ptr 0099h
+        push    di
+        call    DOSDEVIOCTL
+        cmp     word ptr init16_fw_rc, 0
+        jne     @@lf_close
+        jmp     @@lf_loop
+
+@@lf_eof:
+        ; 5. Send EOF marker (fw_len = 0) -> Ring-0 marks b->done = 1
+        mov     word ptr init16_fw_len, 0
+        push    dword ptr 0
+        push    dword ptr 0
+        push    word ptr 0002h
+        push    word ptr 0099h
+        push    di
+        call    DOSDEVIOCTL
+
+@@lf_close:
+        ; 6. Close hFile, return AX=0, DX=init16_fw_rc
+        push    word ptr [bp - 2]
+        call    DOSCLOSE
+        xor     ax, ax
+        mov     dx, word ptr init16_fw_rc
+
+@@lf_ret:
+        pop     di
+        pop     si
+        leave
+        ret
+init16_load_file endp
 
 ; ---- 16-bit IRQ handler stub (registered with DevHlp_SetIRQ) -----------------------------
 ; Aligns 16-bit SP to 4 bytes and clears EBP[31:16] for KernThunkStackTo32, while

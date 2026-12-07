@@ -498,6 +498,12 @@ static int r89_hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev
 
 static char *r89_hw_name(void)    { return "RTL8852AE"; }
 static char *r89_hw_fw_name(void) { return "RTL8852AE.FW"; }
+static USHORT r89_boot_fw_files(const char **f1, const char **f2)
+{
+    *f1 = "RTL8852AE.FW";
+    *f2 = NULL;
+    return 0;
+}
 
 static int r89_hw_fw_is_mine(UCHAR FAR *head, USHORT n)
 {
@@ -532,9 +538,14 @@ static int r89_hw_up(void)
 
     g_hw_state = g89_step = 4;
     if (r89_trx_alloc() != 0) { dd_err("r89 trx_alloc", 0); g_hw_failed = 1; return -3; }
-    hook_init();
-    if (irq_hook() != 0) {
-        tstr("[r89: no interrupt: polled]"); tnl();
+    if (g_in_initdone && g_opt_f == 2) {
+        g_boot_irq_pend = 1;
+    } else {
+        g_boot_irq_pend = 0;
+        hook_init();
+        if (irq_hook() != 0) {
+            tstr("[r89: no interrupt: polled]"); tnl();
+        }
     }
 
     g_hw_state = g89_step = 5;
@@ -563,7 +574,7 @@ static int r89_hw_up(void)
     g_hw_state = g89_step = 10;
     (void)r89_efuse_read(g_hw_mac);
     if (g89_ef_ok)
-        ndis_set_mac(g_hw_mac);
+        ndis_adopt_hw_mac(g_hw_mac);
     r89_xtal_init();
 
     g_hw_state = g89_step = 11;
@@ -579,7 +590,8 @@ static int r89_hw_up(void)
     r89_cfg_ppdu_status(1);
 
     g89_trx_on = 1;
-    r89_pci_enable_intr();
+    if (!g_boot_irq_pend)
+        r89_pci_enable_intr();
     g_hw_state = g89_step = 0x64;
     g_hw_ready = 1;
     return 0;
@@ -708,6 +720,7 @@ const hw_ops_t g_r89_ops = {
     r89_hw_pci_match,
     r89_hw_name,
     r89_hw_fw_name,
+    r89_boot_fw_files,
     r89_hw_fw_is_mine,
     r89_hw_up,
     r89_hw_down,
@@ -715,6 +728,7 @@ const hw_ops_t g_r89_ops = {
     r89_hw_wait,
     r89_hw_irq,
     r89_hw_hook,
+    r89_pci_enable_intr,
     r89_hw_status,
     r89_hw_cmd,
     r89_hw_scan,

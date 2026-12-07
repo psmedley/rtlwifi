@@ -38,6 +38,12 @@ static int rtw_hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev
 
 static char *rtw_hw_name(void)    { return g_devname; }
 static char *rtw_hw_fw_name(void) { return "RTL8821AE.FW (Linux rtlwifi/rtl8821aefw_29.bin) or RTL8821AU.FW"; }
+static USHORT rtw_boot_fw_files(const char **f1, const char **f2)
+{
+   *f1 = "RTL8821AE.FW";
+   *f2 = "RTL8821AU.FW";
+   return 1;                                    /* fallback into slot 1 if RTL8821AE.FW not found */
+}
 
 /* A Realtek 8821A firmware image: header signature 0x2101 (IS_FW_HEADER_EXIST_8821). Debug commands are text. */
 static int rtw_hw_fw_is_mine(UCHAR FAR *h, USHORT n)
@@ -437,8 +443,13 @@ static int rtw_hw_up(void)
    step(4);
    if (rtw_trx_alloc())
       return fail("not enough DMA memory for the rings", (ULONG)dma_free_bytes());
-   if (hook_init() || irq_hook())
-      tstr("[rtw: no interrupt: polled]");
+   if (g_in_initdone && g_opt_f == 2) {
+      g_boot_irq_pend = 1;
+   } else {
+      g_boot_irq_pend = 0;
+      if (hook_init() || irq_hook())
+         tstr("[rtw: no interrupt: polled]");
+   }
    step(5);
    rtw_irq_disable();
    g_syscfg = rtw_r32(REG_SYS_CFG);
@@ -458,14 +469,7 @@ static int rtw_hw_up(void)
       return fail("MAC power-on / LLT failed (step, LLT entry)", ((ULONG)g_pwr_fail << 16) | g_llt_fail);
    step(7);
    rtw_efuse_load();
-   if (!g_cfgmac && (g_hw_mac[0] | g_hw_mac[1] | g_hw_mac[2] | g_hw_mac[3] | g_hw_mac[4] | g_hw_mac[5])) {
-      /* Adopt the adapter's own address only if the stack has not bound yet; else the radio keeps the address the stack
-       * holds (g_mymac), or its frames would carry another source address than the one the access point knows. */
-      if (ndis_set_mac(g_hw_mac) == 0)
-         fmemcpy((UCHAR FAR *)g_mymac, (UCHAR FAR *)g_hw_mac, 6);
-      else
-         g_mac_late = 1;
-   }
+   ndis_adopt_hw_mac(g_hw_mac);
    step(8);
    rtw_w8(REG_SYS_CFG, (UCHAR)(rtw_r8(REG_SYS_CFG) & 0x7F));
    g_h2c_box = 0;
@@ -510,7 +514,8 @@ static int rtw_hw_up(void)
    g_chk[7] = rtw_r32(REG_RCR);
    rtw_sta_reset();
    g_trx_on = 1;
-   rtw_irq_enable();
+   if (!g_boot_irq_pend)
+      rtw_irq_enable();
    step(0x64);
    g_hw_ready = 1;
    tstr("[rtw: ready, firmware "); th16(g_fw_ver); tstr("]"); tnl();
@@ -652,6 +657,7 @@ const hw_ops_t g_rtw_ops = {
    rtw_hw_pci_match,
    rtw_hw_name,
    rtw_hw_fw_name,
+   rtw_boot_fw_files,
    rtw_hw_fw_is_mine,
    rtw_hw_up,
    rtw_hw_down,
@@ -659,6 +665,7 @@ const hw_ops_t g_rtw_ops = {
    rtw_hw_wait,
    rtw_hw_irq,
    rtw_hw_hook,
+   rtw_irq_enable,
    rtw_hw_status,
    rtw_hw_cmd,
    rtw_hw_scan,

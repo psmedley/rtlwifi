@@ -55,9 +55,43 @@ static void probe_cut(void)
 static char *r8723_hw_name(void)    { return g_devname; }
 static char *r8723_hw_fw_name(void)
 {
-   probe_cut();
+   if (!g_cut_known)
+      return "RTL8723B.FW / RTL8723A.FW (Linux rtlwifi/rtl8723fw_B.bin or rtl8723fw.bin)";
    return g8723_bcut ? "RTL8723B.FW (Linux rtlwifi/rtl8723fw_B.bin)"
                      : "RTL8723A.FW (Linux rtlwifi/rtl8723fw.bin)";
+}
+
+static USHORT r8723_boot_fw_files(const char **f1, const char **f2)
+{
+   *f1 = "RTL8723B.FW";
+   *f2 = "RTL8723A.FW";
+   return 2;                                    /* load both; cut is only known once BAR2 is mapped */
+}
+
+static int r8723_blob_matches_cut(BLOB *b)
+{
+   UCHAR h[2];
+
+   if (!b->done || b->len < 64 || b->len > 0x6020UL)
+      return 0;
+   if (blob_read(b, 0UL, h, 2))
+      return 0;
+   if (h[1] != 0x23)
+      return 0;
+   return g8723_bcut ? (h[0] == 0x02) : (h[0] == 0x01);
+}
+
+static void r8723_select_fw(void)
+{
+   static BLOB tmp;
+
+   if (r8723_blob_matches_cut(&g_fwblob))
+      return;
+   if (r8723_blob_matches_cut(&g_fwblob2)) {
+      tmp = g_fwblob;
+      g_fwblob = g_fwblob2;
+      g_fwblob2 = tmp;
+   }
 }
 
 /* RTL8723A firmware header: A-cut = 0x2301 (01 23), B-cut = 0x2302 (02 23).
@@ -297,7 +331,7 @@ static int fw_download(void)
    ULONG off, rem, page;
    USHORT i, sig;
 
-   if (!g_fwblob.done || g_fwblob.len < 64 || g_fwblob.len > 0x6020UL)
+   if (!r8723_blob_matches_cut(&g_fwblob))
       return -1;
    blob_read(&g_fwblob, 0, hdr, 32);
    sig = get16(hdr);
@@ -404,7 +438,7 @@ static int r8723_hw_up(void)
    g8723_fw_chksum = g8723_fw_ready = 0;
 
    g_hw_state = g8723_step = 1;
-   if (!g_fwblob.done) { g_hw_failed = 1; return -1; }
+   if (!g_fwblob.done && !g_fwblob2.done) { g_hw_failed = 1; return -1; }
 
    g_hw_state = g8723_step = 2;
    pci_enable();
@@ -414,15 +448,21 @@ static int r8723_hw_up(void)
 
    g_hw_state = g8723_step = 4;
    if (r8723_trx_alloc() != 0) { dd_err("r8723 trx_alloc", 0); g_hw_failed = 1; return -3; }
-   hook_init();
-   if (irq_hook() != 0) {
-      tstr("[r8723: no interrupt: polled]"); tnl();
+   if (g_in_initdone && g_opt_f == 2) {
+      g_boot_irq_pend = 1;
+   } else {
+      g_boot_irq_pend = 0;
+      hook_init();
+      if (irq_hook() != 0) {
+         tstr("[r8723: no interrupt: polled]"); tnl();
+      }
    }
 
    g_hw_state = g8723_step = 5;
    g_cut_known = 0;
    probe_cut();
    if (!g_cut_known) { dd_err("r8723 chip dead", r23_r32(R23_SYS_CFG)); g_hw_failed = 1; return -4; }
+   r8723_select_fw();
    if (r23_r8(R23_CR) != 0x00 && r23_r8(R23_CR) != 0xFF) {
       g_was_on = 1;
       poweroff_adapter();
@@ -448,7 +488,7 @@ static int r8723_hw_up(void)
    g_hw_state = g8723_step = 10;
    r8723_efuse_load();
    if (g8723_ef_ok)
-      ndis_set_mac(g_hw_mac);
+      ndis_adopt_hw_mac(g_hw_mac);
    for (i = 0; i < 6; i++)
       r23_w8((USHORT)(R23_MACID + i), g_mymac[i]);
 
@@ -470,7 +510,8 @@ static int r8723_hw_up(void)
    r23_w16(R23_RXFLTMAP2, 0xFFFF);
 
    g8723_trx_on = 1;
-   r8723_irq_enable();
+   if (!g_boot_irq_pend)
+      r8723_irq_enable();
    g_hw_state = g8723_step = 0x64;
    g_hw_ready = 1;
    return 0;
@@ -615,6 +656,7 @@ const hw_ops_t g_r8723_ops = {
    r8723_hw_pci_match,
    r8723_hw_name,
    r8723_hw_fw_name,
+   r8723_boot_fw_files,
    r8723_hw_fw_is_mine,
    r8723_hw_up,
    r8723_hw_down,
@@ -622,6 +664,7 @@ const hw_ops_t g_r8723_ops = {
    r8723_hw_wait,
    r8723_hw_irq,
    r8723_hw_hook,
+   r8723_irq_enable,
    r8723_hw_status,
    r8723_hw_cmd,
    r8723_hw_scan,

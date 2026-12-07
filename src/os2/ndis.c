@@ -15,6 +15,7 @@ NDIS_SIZE_IS(RP_INIT, 23);
 NDIS_SIZE_IS(RP_GENIOCTL, 29);
 NDIS_SIZE_IS(RP_RW, 26);
 NDIS_SIZE_IS(RP_OPENCLOSE, 15);
+NDIS_SIZE_IS(INIT16_SHARED, 5564);
 typedef struct CommonChars   _t_cct;
 typedef struct MACSpecChars  _t_sct;
 typedef struct MACSpecStatus _t_sst;
@@ -125,6 +126,29 @@ int ndis_set_mac(UCHAR *m)
 
 /* Locally administered placeholder MAC if the stack binds before firmware brings up the chip */
 UCHAR g_mac_late;
+UCHAR g_boot_mac_set;
+
+void ndis_adopt_hw_mac(const UCHAR *hw_mac)
+{
+   if (!hw_mac)
+      return;
+   if (!(hw_mac[0] | hw_mac[1] | hw_mac[2] | hw_mac[3] | hw_mac[4] | hw_mac[5]))
+      return;
+   if (hw_mac[0] & 0x01)
+      return;
+   if (g_cfgmac)
+      return;
+   /* Adopt the adapter's own address only if the stack has not bound yet; else the radio keeps the
+    * address the stack holds (g_mymac), or its frames would carry a different source address than
+    * the one the access point and OS/2 TCP/IP stack know. */
+   if (ndis_set_mac((UCHAR *)hw_mac) == 0) {
+      fmemcpy(g_mymac, (UCHAR *)hw_mac, 6);
+      g_boot_mac_set = 1;
+      g_mac_late = 0;
+   } else {
+      g_mac_late = 1;
+   }
+}
 
 void ndis_default_mac(void)
 {

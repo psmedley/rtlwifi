@@ -583,6 +583,7 @@ int irq_hook(void)
             g_msi = 1;
             g_pci_irq = mv;
             g_irq_hooked = 1;
+            ndis_set_irq(g_pci_irq);
             rm_irq_register(mv, 0);
             return 0;
          }

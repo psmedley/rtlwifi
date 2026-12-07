@@ -44,6 +44,12 @@ static int r88_hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev
 
 static char *r88_hw_name(void)    { return g_devname; }
 static char *r88_hw_fw_name(void) { return "RTL8821CE.FW (Linux rtw88/rtw8821c_fw.bin)"; }
+static USHORT r88_boot_fw_files(const char **f1, const char **f2)
+{
+   *f1 = "RTL8821CE.FW";
+   *f2 = NULL;
+   return 0;
+}
 
 static int r88_hw_fw_is_mine(UCHAR FAR *h, USHORT n)        /* struct rtw_fw_hdr: signature 0x8821             */
 {
@@ -658,8 +664,13 @@ static int r88_hw_up(void)
    step(3);
    if (r88_trx_alloc())
       return fail("not enough DMA memory for the rings", (ULONG)dma_free_bytes());
-   if (hook_init() || irq_hook())
-      tstr("[r88: no interrupt: polled]");
+   if (g_in_initdone && g_opt_f == 2) {
+      g_boot_irq_pend = 1;
+   } else {
+      g_boot_irq_pend = 0;
+      if (hook_init() || irq_hook())
+         tstr("[r88: no interrupt: polled]");
+   }
    r88_irq_disable();
    g_syscfg = rtw_r32(REG_SYS_CFG1);
    if (g_syscfg == 0UL || g_syscfg == 0xFFFFFFFFUL)
@@ -678,14 +689,7 @@ static int r88_hw_up(void)
       return fail("firmware download failed (FWERR in the status)", (ULONG)g88_fw_err);
    step(6);
    efuse_read();
-   if (!g_cfgmac && (g_hw_mac[0] | g_hw_mac[1] | g_hw_mac[2] | g_hw_mac[3] | g_hw_mac[4] | g_hw_mac[5])) {
-      /* Adopt the adapter's own address only if the stack has not bound yet; else the radio keeps the address the stack
-       * holds (g_mymac), or its frames would carry another source address than the one the access point knows. */
-      if (ndis_set_mac(g_hw_mac) == 0)
-         fmemcpy((UCHAR FAR *)g_mymac, (UCHAR FAR *)g_hw_mac, 6);
-      else
-         g_mac_late = 1;
-   }
+   ndis_adopt_hw_mac(g_hw_mac);
    if (g88_rfe != 0 && g88_rfe != 2 && g88_rfe != 4 && g88_rfe != 6)
       tstr("[r88: RFE type not supported by Linux either; default tables]");
    step(7);
@@ -697,7 +701,8 @@ static int r88_hw_up(void)
    g88_curch = 1;
    step(9);
    g88_trx_on = 1;
-   r88_irq_enable();                            /* rtw_hci_start                                                */
+   if (!g_boot_irq_pend)
+      r88_irq_enable();                            /* rtw_hci_start                                                */
    fmemset((UCHAR FAR *)body, 0, sizeof(body));
    body[2] = (UCHAR)(508 - 460);                /* general info: firmware TX boundary                          */
    h2c_pkt(0x0D, (UCHAR FAR *)body, 4);
@@ -855,6 +860,7 @@ const hw_ops_t g_r88_ops = {
    r88_hw_pci_match,
    r88_hw_name,
    r88_hw_fw_name,
+   r88_boot_fw_files,
    r88_hw_fw_is_mine,
    r88_hw_up,
    r88_hw_down,
@@ -862,6 +868,7 @@ const hw_ops_t g_r88_ops = {
    r88_hw_wait,
    r88_hw_irq,
    r88_hw_hook,
+   r88_irq_enable,
    r88_hw_status,
    r88_hw_cmd,
    r88_hw_scan,

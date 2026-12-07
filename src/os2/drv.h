@@ -112,11 +112,22 @@ typedef struct {
    USHORT done;
    UCHAR *blk[BLOB_MAXBLK];
 } BLOB;
-extern BLOB g_fwblob;
+extern BLOB g_fwblob, g_fwblob2;
+int    blob_write_flat(BLOB *b, const UCHAR *src, USHORT n);
 int    blob_write(BLOB *b, ULONG src_phys, USHORT n);
 int    blob_read(BLOB *b, ULONG off, UCHAR *dst, USHORT n);
 ULONG  blob_rd32(BLOB *b, ULONG off);
 void   blob_reset(BLOB *b);
+
+/* Boot-time firmware loading & CMD_INITCOMPLETE bring-up (strat.c) */
+extern USHORT g_opt_f;                          /* 0=off (/NOFW), 1=/F1, 2=/F2, 3=/F3               */
+extern UCHAR  g_in_initdone;                    /* 1 while executing hw_up() inside CMD_INITCOMPLETE*/
+extern UCHAR  g_boot_irq_pend;                  /* 1 = /F2 deferred hook_init/irq_hook pending      */
+extern USHORT g_boot_fw_open_rc, g_boot_fw_err;
+extern USHORT g_boot_fw2_open_rc, g_boot_fw2_err, g_boot_fw_alt_mode;
+extern ULONG  g_boot_fw_len, g_boot_fw2_len;
+extern int    g_boot_up_rc;
+void   boot_irq_finish(void);
 
 /* ---- NDIS and GenMAC (ndis.c, genmac.c) -------------------------------------------------------- */
 extern USHORT g_lannum;
@@ -133,10 +144,12 @@ extern USHORT g_rm_stage;
 extern UCHAR  g_pci_pin;
 extern long   g_rm_rc, g_rm_irq_rc;
 extern UCHAR  g_mac_late;                       /* 1 = the stack bound with the placeholder MAC     */
+extern UCHAR  g_boot_mac_set;                   /* 1 = hardware MAC adopted into NDIS before bind   */
 void   ndis_setup_16(USHORT data16_sel, USHORT off_ndis16);
 void   ndis_set_irq(UCHAR irq);
 void   ndis_set_registered(USHORT ok);
 int    ndis_set_mac(UCHAR *m);
+void   ndis_adopt_hw_mac(const UCHAR *hw_mac);
 void   ndis_default_mac(void);
 UCHAR *ndis_rx_get(USHORT *handle);
 void   ndis_rx_put(USHORT h, USHORT len);

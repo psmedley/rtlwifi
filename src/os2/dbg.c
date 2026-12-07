@@ -147,7 +147,8 @@ void dd_dev_close(USHORT sfn)
    } else if (g_wr_kind == K_FW && g_wr_ign) {
       tstr("[firmware copy ignored: the adapter is running]"); tnl();
    } else if (g_wr_kind == K_FW) {
-      g_fwblob.done = (USHORT)(g_wr_err ? 0 : 1);
+      if (!g_hw_ready)
+         g_fwblob.done = (USHORT)(g_wr_err ? 0 : 1);
       tstr("[fw ");
       th32(g_fwblob.len);
       tstr(g_wr_err ? " FAILED]" : " loaded]");
@@ -157,6 +158,7 @@ void dd_dev_close(USHORT sfn)
          hw_up();
       }
    } else if (g_wr_kind == K_TEXT && g_cmdn) {
+      boot_irq_finish();
       g_cmd[g_cmdn] = 0;
       run_cmd();
    }
@@ -224,6 +226,7 @@ void dd_dev_write(USHORT sfn, ULONG phys, USHORT n)
    } else {
       va = (UCHAR *)phys_ioremap(phys, n);
       if (va) {
+         boot_irq_finish();
          for (i = 0; i < n; i++) {
             char c = (char)va[i];
 
@@ -296,10 +299,20 @@ static void build_status(void)
    ps(" kind="); ph(g_wr_kindlast, 1); ps(" (1 fw, 2 other-fw, 3 text) err="); ph(g_wr_errlast, 1); ps(" rc="); ph(g_wr_rc, 1);
    ps(" blocks="); ph(g_fwblob.nblk, 2); nl();
    ps("FWFILE="); ps(hw_fw_name()); ps(" LEN="); ph(g_fwblob.len, 8); ps(g_fwblob.done ? " loaded" : " missing"); nl();
+   ps("BOOTFW="); ph(g_opt_f, 1);
+   ps(" fw="); ph(g_boot_fw_open_rc, 4); ps("/"); ph(g_boot_fw_err, 4); ps("/"); ph(g_boot_fw_len, 8);
+   if (g_boot_fw_alt_mode) {
+      ps(" fw2="); ph(g_boot_fw2_open_rc, 4); ps("/"); ph(g_boot_fw2_err, 4); ps("/"); ph(g_boot_fw2_len, 8);
+   }
+   ps(" up="); ph((USHORT)g_boot_up_rc, 4); ps(" irqpend="); ph(g_boot_irq_pend, 1); nl();
    ps("STATE="); ph(g_hw_state, 4); ps(g_hw_ready ? " READY" : (g_hw_failed ? " FAILED" : " DOWN")); nl();
    ps("MAC=");
    for (i = 0; i < 6; i++) { ph(g_mymac[i], 2); if (i < 5) ps(":"); }
-   ps(g_cfgmac ? " (PROTOCOL.INI NETADDRESS)" : (g_mac_late ? " (placeholder: the stack bound before the firmware)" : " (adapter)")); ps(" HWMAC=");
+   ps(g_cfgmac ? " (PROTOCOL.INI NETADDRESS)"
+               : (g_boot_mac_set ? " (firmware at boot)"
+                                 : (g_mac_late ? " (firmware; set NETADDRESS in PROTOCOL.INI)"
+                                               : " (placeholder)")));
+   ps(" HWMAC=");
    for (i = 0; i < 6; i++) { ph(g_hw_mac[i], 2); if (i < 5) ps(":"); }
    nl();
    ps("NETS="); ph(g_nnet, 4); ps(" IRQS="); ph(g_irq_count, 4); ps(" SPUR="); ph(g_irq_spurious, 4);
@@ -389,6 +402,7 @@ USHORT dd_dev_read(USHORT sfn, ULONG phys, USHORT n)
    g_rd_sfn  = sfn;
    g_rd_done = 1;
    nic_lock();
+   boot_irq_finish();
    build_status();
    k = (g_tn < n) ? g_tn : n;
    va = (UCHAR *)phys_ioremap(phys, k ? k : 1);
