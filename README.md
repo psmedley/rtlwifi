@@ -56,10 +56,9 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
    * RTL8821CE: `bin\firmware\RTL8821CE.FW`
    * RTL8822CE: `bin\firmware\RTL8822CE.FW`
    * RTL8852AE: `bin\firmware\RTL8852AE.FW`
-2. `CONFIG.SYS`: `DEVICE=C:\IBMCOM\MACS\RTLWIFI.OS2 /V`. Only one `WRND32$` driver can be loaded: remove or `REM` GenMAC, the RTL USB drivers, the older `RTL8821.OS2` / `RTL8821AE.OS2` / `RTL8821CE.OS2`, the iwlwifi or the QCA6174 driver line.
-3. `PROTOCOL.INI`: bind `RTLWIFI_NIF` as in `install\PROTOCOL.INI.example` (MPTS can do it too, with `RTLWIFI.NIF`). `NETADDRESS` is optional — by default the driver loads the firmware at boot and reads the card's real eFuse MAC before `NETBIND.EXE` binds `TCPIP$`.
-4. Reboot. No `STARTUP.CMD` firmware copy or `RTWMAC.CMD` is required (leftover `copy /b ... \DEV\WRND32$` lines in `STARTUP.CMD` are harmlessly ignored once the adapter is running). `copy \DEV\WRND32$ con` shows the state: `STATE=0064 READY`, `BOOTFW=3 ... up=0000`, and `MAC=... (firmware at boot)`.
-5. Use the Wireless LAN Monitor, or for a first test of an open network: `echo join MyNetwork > \DEV\WRND32$`.
+3. Run NAPS or MPTS and add the Adapter and TCPIP protocol. The description will come up as `Realtek PCIe WLAN (OS/2 native)`
+4. Reboot. `copy \DEV\WRND32$ con` prints the driver state (including `BOOTFW=` and `MAC=... (firmware at boot)`);
+   `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
 
 **Boot-time firmware switches (`CONFIG.SYS` `DEVICE=` line):**
 * Default (`/F3` or `/F`): loads the card's firmware from `\IBMCOM\MACS\RTLWIFI\` during `CMD_INIT` and brings up the hardware (including MSI/IRQ and real eFuse MAC) during `CMD_INITCOMPLETE`, before `NETBIND.EXE`.
