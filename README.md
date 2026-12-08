@@ -50,7 +50,7 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 
 ## Install
 
-1. Copy `bin\RTLWIFI.OS2`, `bin\RTLWIFI.NIF`, and the firmware file(s) for your card(s) to `C:\IBMCOM\MACS`:
+1. Copy `bin\RTLWIFI.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, and copy the firmware file(s) for your card(s) to `C:\IBMCOM\MACS\RTLWIFI`:
    * RTL8723AE: `bin\RTL8723A.FW` and `bin\RTL8723B.FW`
    * RTL8821AE: `bin\RTL8821AE.FW`
    * RTL8821CE: `bin\RTL8821CE.FW`
@@ -62,10 +62,10 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 5. Use the Wireless LAN Monitor, or for a first test of an open network: `echo join MyNetwork > \DEV\WRND32$`.
 
 **Boot-time firmware switches (`CONFIG.SYS` `DEVICE=` line):**
-* Default (`/F3` or `/F`): loads the card's firmware from `\IBMCOM\MACS\` during `CMD_INIT` and brings up the hardware (including MSI/IRQ and real eFuse MAC) during `CMD_INITCOMPLETE`, before `NETBIND.EXE`.
+* Default (`/F3` or `/F`): loads the card's firmware from `\IBMCOM\MACS\RTLWIFI\` during `CMD_INIT` and brings up the hardware (including MSI/IRQ and real eFuse MAC) during `CMD_INITCOMPLETE`, before `NETBIND.EXE`.
 * `/F2`: loads firmware at `CMD_INIT` and brings up hardware polled at `CMD_INITCOMPLETE`, deferring context hook + MSI/IRQ attach until the first post-boot `\DEV\WRND32$` access.
 * `/F1`: loads firmware at `CMD_INIT` only (hardware bring-up deferred until first `\DEV\WRND32$` request).
-* `/NOFW` (or `/F0`): disables boot-time firmware loading; falls back to copying the `.FW` file to `\DEV\WRND32$` in `STARTUP.CMD` (see `install\STARTUP.CMD.example`; if firmware is missing from `\IBMCOM\MACS\` at boot, the driver also falls back gracefully without failing to load).
+* `/NOFW` (or `/F0`): disables boot-time firmware loading; falls back to copying the `.FW` file to `\DEV\WRND32$` in `STARTUP.CMD` (see `install\STARTUP.CMD.example`; if firmware is missing from `\IBMCOM\MACS\RTLWIFI\` at boot, the driver also falls back gracefully without failing to load).
 
 Firmware, all Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under `bin\LICENCE.rtlwifi_firmware.txt`:
 

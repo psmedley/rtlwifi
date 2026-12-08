@@ -192,7 +192,7 @@ static void parse_args(const char *p)
 
 static void build_fw_path(char *dst, const char *fname)
 {
-   static const char pfx[] = "C:\\IBMCOM\\MACS\\";
+   static const char pfx[] = "C:\\IBMCOM\\MACS\\RTLWIFI\\";
    USHORT i = 0, j = 0;
 
    if (!fname || !*fname) {

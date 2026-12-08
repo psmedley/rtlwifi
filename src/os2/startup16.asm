@@ -138,8 +138,8 @@ init16_fw2_open_rc dw 0                 ; in to INIT32_DONE_: DOSOPEN rc for fil
 init16_fw2_err     dw 0                 ; in to INIT32_DONE_: read/alloc rc for file 2
         public init16_gdt_sels
 init16_gdt_sels    dw 16 dup (0)        ; 16:16 scratch array for AllocGDTSelector
-init16_fw_path1    db 64 dup (0)        ; "C:\IBMCOM\MACS\<primary>" (+2 is "\IBMCOM\...")
-init16_fw_path2    db 64 dup (0)        ; "C:\IBMCOM\MACS\<alt/second>" (+2 is "\IBMCOM\...")
+init16_fw_path1    db 64 dup (0)        ; "C:\IBMCOM\MACS\RTLWIFI\<primary>" (+2 is "\IBMCOM\...")
+init16_fw_path2    db 64 dup (0)        ; "C:\IBMCOM\MACS\RTLWIFI\<alt/second>" (+2 is "\IBMCOM\...")
 init16_pbuf        db 256 dup (0)       ; PROTOCOL.INI read chunk
 init16_mbuf        db 1024 dup (0)      ; boot banner output buffer
 init16_fbuf        db 4096 dup (0)      ; firmware read chunk buffer (4 KB)
@@ -470,7 +470,7 @@ device_init endp
 
 ; ---- Ring-3 firmware file loader (runs inside WRND32$ CMD_INIT at CPL 3) -----------------
 ; Input:
-;   SI = offset in DATA16 of "C:\IBMCOM\MACS\<file>" (SI+2 is boot-drive-relative "\IBMCOM\...")
+;   SI = offset in DATA16 of "C:\IBMCOM\MACS\RTLWIFI\<file>" (SI+2 is boot-drive-relative "\IBMCOM\...")
 ;   DI = hHelp (open handle to RTWHLP$)
 ;   AX = fw_kind (1 = primary blob, 2 = secondary blob)
 ; Output:
@@ -497,7 +497,7 @@ init16_load_file proc near
         jmp     @@lf_ret
 
 @@lf_try1:
-        ; 1. Try boot-drive-relative path at SI+2 ("\IBMCOM\MACS\<file>")
+        ; 1. Try boot-drive-relative path at SI+2 ("\IBMCOM\MACS\RTLWIFI\<file>")
         mov     ax, si
         add     ax, 2
         push    seg DATA16

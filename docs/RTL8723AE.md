@@ -52,7 +52,7 @@ generation (`rtlwifi` in Linux). It is linked into `RTLWIFI.OS2` and selected at
 When testing on a real RTL8723AE card for the first time, capture `copy \DEV\WRND32$ con > r8723.txt` right after
 boot (after `STARTUP.CMD` copies the firmware) and after attempting a scan/join:
 
-1. **Silicon cut & firmware match**: Keep **both** `RTL8723A.FW` and `RTL8723B.FW` in `C:\IBMCOM\MACS` and both
+1. **Silicon cut & firmware match**: Keep **both** `RTL8723A.FW` and `RTL8723B.FW` in `C:\IBMCOM\MACS\RTLWIFI` and both
    `copy /b` lines in `STARTUP.CMD`. Check `R8723 step=64` and `cut=A` or `cut=B`. If `STATE=0000` with
    `FWFILE ... missing`, check the `WRITE` line (`head=0123` vs `0223`, `kind=1` vs `kind=2`).
 2. **Power-on / LLT (`step=06`)**: If bring-up stops at step 6, check `pwrfail=` (entry in `g_pwr_on`) or `lltfail=`

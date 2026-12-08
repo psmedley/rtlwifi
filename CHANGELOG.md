@@ -22,7 +22,7 @@ WiFi chipsets behind `src/rtl_mux.c`:
   hardware yet.**
 * Existing **RTL8821AE** (`src/rtw/`, untested) and **RTL8821CE** (`src/rtw88/`, hardware tested) back ends unchanged.
 * **Boot-time firmware loading & automatic MAC discovery (`/F3` default)**: reads the chip-specific firmware from
-  `\IBMCOM\MACS\` at `CMD_INIT` into Ring-0 `KernVMAlloc` blocks and brings up the hardware (including MSI via
+  `\IBMCOM\MACS\RTLWIFI\` at `CMD_INIT` into Ring-0 `KernVMAlloc` blocks and brings up the hardware (including MSI via
   `ACPI.PSD`, `RESMGR$`, and real eFuse MAC populated in NDIS `gSCT`) at `CMD_INITCOMPLETE` before `NETBIND.EXE` binds
   `TCPIP$`. Eliminates `STARTUP.CMD` firmware copies, `NETADDRESS` in `PROTOCOL.INI`, and `RTWMAC.CMD`. Graceful
   fallback to `STARTUP.CMD` if firmware is missing, plus `/NOFW` (`/F0`) and `/F1`..`/F3` switches and `BOOTFW=` status

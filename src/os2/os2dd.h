@@ -98,7 +98,7 @@ typedef struct {
 #define INIT16_PBUF_SZ  256
 #define INIT16_MBUF_SZ  1024
 #define INIT16_FBUF_SZ  4096    /* 4 KB firmware read chunk buffer in DATA16              */
-#define INIT16_PATH_SZ  64      /* "C:\IBMCOM\MACS\<file>" (+2 is boot-drive-relative)    */
+#define INIT16_PATH_SZ  64      /* "C:\IBMCOM\MACS\RTLWIFI\<file>" (+2 is boot-drive-relative) */
 typedef struct {
    USHORT init_rc;
    USHORT init_stop;
