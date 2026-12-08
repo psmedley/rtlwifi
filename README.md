@@ -50,7 +50,8 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 
 ## Install
 
-1. Copy `bin\RTLWIFI.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, and copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI`:
+1. Copy `bin\RTLWIFI.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, 
+2. Copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI`:
    * RTL8723AE: `bin\firmware\RTL8723A.FW` and `bin\firmware\RTL8723B.FW`
    * RTL8821AE: `bin\firmware\RTL8821AE.FW`
    * RTL8821CE: `bin\firmware\RTL8821CE.FW`
