@@ -4,12 +4,12 @@ One native mixed 16/32-bit OS/2 physical device driver (`RTLWIFI.OS2`) supportin
 
 | Adapter | PCI id | Band / PHY | Firmware | Back end | Status |
 |---|---|---|---|---|---|
-| Realtek **RTL8723AE** | `10EC:8723` | 2.4 GHz 802.11b/g/n (1x1) | `RTL8723A.FW` (A-cut) or `RTL8723B.FW` (B-cut) | `src/r8723/` | Untested |
+| Realtek **RTL8723AE** | `10EC:8723` | 2.4 GHz 802.11b/g/n (1x1) | `RTL8723A.FW` (A-cut) or `RTL8723B.FW` (B-cut) | `src/r8723/` | Hardware tested |
 | Realtek **RTL8821AE** | `10EC:8821` | 2.4 / 5 GHz 802.11ac (1x1) | `RTL8821AE.FW` | `src/rtw/` | Untested |
 | Realtek **RTL8821CE** | `10EC:C821`, `10EC:B821` | 2.4 / 5 GHz 802.11ac (1x1) | `RTL8821CE.FW` | `src/rtw88/` | Hardware tested |
 | Realtek **RTL8852AE** | `10EC:8852`, `10EC:A85A` | 2.4 / 5 GHz 802.11ax (2x2) | `RTL8852AE.FW` | `src/rtw89/` | Untested |
 
-> **Hardware testing status:** Only the **RTL8821CE** has been tested on real hardware so far. **RTL8723AE**, **RTL8821AE**, and **RTL8852AE** are implemented and compile cleanly, but are **untested on hardware**. If you test one of the untested cards, please capture `copy \DEV\WRND32$ con > rtlwifi.txt` (and COM1 output if available) using the bring-up checklists in [docs/RTL8723AE.md](docs/RTL8723AE.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-what-to-look-at-first-open-questions-for-the-first-hardware-runs), or [docs/RTL8852AE.md](docs/RTL8852AE.md).
+> **Hardware testing status:** **RTL8723AE** and **RTL8821CE** are confirmed working on real hardware. **RTL8821AE** and **RTL8852AE** are implemented and compile cleanly, but are **untested on hardware**. If you test one of the untested cards, please capture `copy \DEV\WRND32$ con > rtlwifi.txt` (and COM1 output if available) using the bring-up checklists in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-what-to-look-at-first-open-questions-for-the-first-hardware-runs) or [docs/RTL8852AE.md](docs/RTL8852AE.md).
 
 At boot the driver detects which card is installed by PCI device ID and dispatches all hardware operations to the matching back end at run time (`src/rtl_mux.c`).
 
@@ -55,12 +55,15 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
    * RTL8821CE: `bin\RTL8821CE.FW`
    * RTL8852AE: `bin\RTL8852AE.FW`
 2. `CONFIG.SYS`: `DEVICE=C:\IBMCOM\MACS\RTLWIFI.OS2 /V`. Only one `WRND32$` driver can be loaded: remove or `REM` GenMAC, the RTL USB drivers, the older `RTL8821.OS2` / `RTL8821AE.OS2` / `RTL8821CE.OS2`, the iwlwifi or the QCA6174 driver line.
-3. `PROTOCOL.INI`: bind `RTLWIFI_NIF` as in `install\PROTOCOL.INI.example` (MPTS can do it too, with `RTLWIFI.NIF`).
-4. `STARTUP.CMD`: add the `copy /b` line(s) from `install\STARTUP.CMD.example` (once per boot). You can copy just the `.FW` for your card or keep all `if exist ... copy /b` lines — the driver recognises which chipset (and, for RTL8723AE, which silicon cut) is present and cleanly ignores firmware for other chipsets.
-5. Reboot. `copy \DEV\WRND32$ con` shows the state; `STATE=0064 READY` means the chip is up. The `MAC=` line says which address is on the air: the adapter's own (`(adapter)`), the one from `PROTOCOL.INI` (`NETADDRESS`), or - when TCP/IP bound before the firmware was copied in - a placeholder the driver made up at boot (`02:...`, the same at every boot; it works, but it is not the card's own). To use the card's own address, run `RTWMAC.CMD` once (it writes `NETADDRESS` into `PROTOCOL.INI`) and reboot, or make the firmware `copy` run before NETBIND.
-6. Use the Wireless LAN Monitor, or for a first test of an open network: `echo join MyNetwork > \DEV\WRND32$`.
+3. `PROTOCOL.INI`: bind `RTLWIFI_NIF` as in `install\PROTOCOL.INI.example` (MPTS can do it too, with `RTLWIFI.NIF`). `NETADDRESS` is optional — by default the driver loads the firmware at boot and reads the card's real eFuse MAC before `NETBIND.EXE` binds `TCPIP$`.
+4. Reboot. No `STARTUP.CMD` firmware copy or `RTWMAC.CMD` is required (leftover `copy /b ... \DEV\WRND32$` lines in `STARTUP.CMD` are harmlessly ignored once the adapter is running). `copy \DEV\WRND32$ con` shows the state: `STATE=0064 READY`, `BOOTFW=3 ... up=0000`, and `MAC=... (firmware at boot)`.
+5. Use the Wireless LAN Monitor, or for a first test of an open network: `echo join MyNetwork > \DEV\WRND32$`.
 
-**Where to run the firmware copy.** It must run before anything uses the adapter: before the interface is configured (`lanN` up, DHCP), the Wireless LAN Monitor or `wpa_supplicant`. `STARTUP.CMD` does that, and so does a script that runs before TCP/IP starts (e.g. `B4TCP.CMD`). The copy is safe to run again: if the adapter is already running, the driver ignores it and keeps what it has (`[firmware copy ignored]` on COM1); if an earlier start failed, a new copy retries it. It takes about a second (a couple of seconds for the ~1.9 MB `RTL8852AE.FW`). With `NETADDRESS` set by `RTWMAC.CMD`, the order against NETBIND no longer matters.
+**Boot-time firmware switches (`CONFIG.SYS` `DEVICE=` line):**
+* Default (`/F3` or `/F`): loads the card's firmware from `\IBMCOM\MACS\` during `CMD_INIT` and brings up the hardware (including MSI/IRQ and real eFuse MAC) during `CMD_INITCOMPLETE`, before `NETBIND.EXE`.
+* `/F2`: loads firmware at `CMD_INIT` and brings up hardware polled at `CMD_INITCOMPLETE`, deferring context hook + MSI/IRQ attach until the first post-boot `\DEV\WRND32$` access.
+* `/F1`: loads firmware at `CMD_INIT` only (hardware bring-up deferred until first `\DEV\WRND32$` request).
+* `/NOFW` (or `/F0`): disables boot-time firmware loading; falls back to copying the `.FW` file to `\DEV\WRND32$` in `STARTUP.CMD` (see `install\STARTUP.CMD.example`; if firmware is missing from `\IBMCOM\MACS\` at boot, the driver also falls back gracefully without failing to load).
 
 Firmware, all Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under `bin\LICENCE.rtlwifi_firmware.txt`:
 
@@ -76,7 +79,7 @@ The driver prints its findings at boot without `/V` (silence them with `/Q`):
 
 ```
 RTLWIFI: found 10EC:8852 bus 03 dev 00 fn 0 IRQ 0B registers at F7D00000
-RTLWIFI: ready; copy the firmware file to \DEV\WRND32$ (STARTUP.CMD).
+RTLWIFI: ready; firmware loaded at boot (hardware bring-up at INITCOMPLETE).
 ```
 
 * **No `RTLWIFI:` line at all**: the driver was not loaded or did not get as far as printing. Check the `DEVICE=` line (full path) and that it comes after `PROTMAN.OS2` and the other NDIS lines. `/B` makes the driver beep the number of the step it reached (n short beeps, a pause, again) - the last group counted is where it stopped; `/S1` ... `/S9` end the start-up after that step (to find a step that hangs the boot).
@@ -87,7 +90,7 @@ RTLWIFI: ready; copy the firmware file to \DEV\WRND32$ (STARTUP.CMD).
 
 ## Reading the state
 
-`copy \DEV\WRND32$ con` (or `> file`) prints `KEY=VALUE` lines. The general ones are those of the iwlwifi driver (`MIXED32`, `STATE`, `MAC`/`HWMAC`, `LINK`, `BAND`, `DATA`, `NDIS`, `BA`, `EV`, `NET=` per network, the last GenMAC requests). The active back end adds:
+`copy \DEV\WRND32$ con` (or `> file`) prints `KEY=VALUE` lines. The general ones are those of the iwlwifi driver (`MIXED32`, `BOOTFW`, `STATE`, `MAC`/`HWMAC`, `LINK`, `BAND`, `DATA`, `NDIS`, `BA`, `EV`, `NET=` per network, the last GenMAC requests). The active back end adds:
 
 RTL8723AE (details in [docs/RTL8723AE.md](docs/RTL8723AE.md)):
 

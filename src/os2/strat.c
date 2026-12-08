@@ -24,9 +24,9 @@ static USHORT g_opt_v, g_opt_q, g_opt_w, g_opt_bad, g_opt_b, g_opt_stop;
 static KEEVMLock g_lock_code32, g_lock_data32;
 
 /* Boot-time firmware loading & CMD_INITCOMPLETE bring-up state.
- * Default g_opt_f = 0 on testing branch: enable staged testing with /F1, /F2, /F3 (or /F);
- * flip default to 3 once verified on hardware. */
-USHORT g_opt_f = 0;
+ * Default g_opt_f = 3 (/F3: load firmware at CMD_INIT and bring up hardware + MSI/IRQ at
+ * CMD_INITCOMPLETE before NETBIND.EXE). Override with /NOFW (/F0) or /F1../F3. */
+USHORT g_opt_f = 3;
 UCHAR  g_in_initdone, g_boot_irq_pend;
 USHORT g_boot_fw_open_rc, g_boot_fw_err;
 USHORT g_boot_fw2_open_rc, g_boot_fw2_err, g_boot_fw_alt_mode;

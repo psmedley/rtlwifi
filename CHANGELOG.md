@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.0 (2026-12-08)
+
+Driver renamed from `RTL8821.OS2` (`RTL8821_NIF`) to **`RTLWIFI.OS2`** (`RTLWIFI_NIF`), unifying four Realtek PCIe
+WiFi back ends behind `src/rtl_mux.c`:
+
+* **RTL8723AE** (`10EC:8723`, `src/r8723/`, `RTL8723A.FW` / `RTL8723B.FW`): 2.4 GHz 1x1 802.11b/g/n back end ported
+  from Linux `rtlwifi`, with A/B-cut probing, 8051 firmware download, host IQK/LCK, eFuse MAC, OWN-bit DMA rings,
+  hardware CCMP, and main/aux antenna switching (`ant 0|1`). **Confirmed working on hardware** (B-cut `10EC:8723`
+  `SUB=10EC:0724`, user report; throughput data pending).
+* **RTL8852AE** (`10EC:8852`, `10EC:A85A`, `src/rtw89/`, `RTL8852AE.FW`): dual-band 2x2 802.11ax back end ported from
+  Linux `rtw89` (associating as 802.11ac/n up to 80 MHz), streaming PHY/RF tables directly from the `rtw8852a_fw-1.bin`
+  multi-FW container, CH12 WCPU download, DLE/HFC/DMAC/CMAC init, WiFi-only BT coex, H2C CAM/CMAC tables, hardware CCMP,
+  and PPDU RSSI. **Not tested on hardware yet.**
+* Existing **RTL8821AE** (`src/rtw/`, untested) and **RTL8821CE** (`src/rtw88/`, hardware tested) back ends unchanged.
+* **Boot-time firmware loading & automatic MAC discovery (`/F3` default)**: reads the chip-specific firmware from
+  `\IBMCOM\MACS\` at `CMD_INIT` into Ring-0 `KernVMAlloc` blocks and brings up the hardware (including MSI via
+  `ACPI.PSD`, `RESMGR$`, and real eFuse MAC populated in NDIS `gSCT`) at `CMD_INITCOMPLETE` before `NETBIND.EXE` binds
+  `TCPIP$`. Eliminates `STARTUP.CMD` firmware copies, `NETADDRESS` in `PROTOCOL.INI`, and `RTWMAC.CMD`. Graceful
+  fallback to `STARTUP.CMD` if firmware is missing, plus `/NOFW` (`/F0`) and `/F1`..`/F3` switches and `BOOTFW=` status
+  diagnostics.
+
 ## 0.0.16 "dev" (2026-12-04)
 
 Dave McKenna, 0.0.15: `rdu` and the receive FIFO overflow stay at 0 (the larger ring did its job), the speed did not change

@@ -16,9 +16,10 @@
 
    DriverName = WRND32$
 
-   ; Your adapter's MAC (HWMAC= in the status text; RTWMAC.CMD writes it here). Recommended: TCP/IP copies the
-   ; address at bind time, which can be before the firmware has run and the driver has read the eFuse.
-   NETADDRESS = "000000000000"
+   ; Optional: override the adapter's MAC address. Normally not needed — RTLWIFI.OS2 loads its firmware at boot
+   ; and populates the card's real eFuse MAC before NETBIND.EXE binds TCPIP$. Only needed if booting with /NOFW
+   ; or to override the factory MAC (RTWMAC.CMD can still populate this line).
+   ; NETADDRESS = "000000000000"
 
    ; Optional: which band to join on (dual-band adapters: RTL8821AE, RTL8821CE, RTL8852AE).
    ; AUTO (default) takes the strongest access point of the wanted SSID, prefers 5 GHz when signal is good
