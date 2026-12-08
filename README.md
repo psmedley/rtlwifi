@@ -50,7 +50,7 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 
 ## Install
 
-1. Copy `bin\RTLWIFI.OS2`, `install\RTLWIFI.NIF`, and the firmware file(s) for your card(s) to `C:\IBMCOM\MACS`:
+1. Copy `bin\RTLWIFI.OS2`, `bin\RTLWIFI.NIF`, and the firmware file(s) for your card(s) to `C:\IBMCOM\MACS`:
    * RTL8723AE: `bin\RTL8723A.FW` and `bin\RTL8723B.FW`
    * RTL8821AE: `bin\RTL8821AE.FW`
    * RTL8821CE: `bin\RTL8821CE.FW`
@@ -161,8 +161,8 @@ src/r8723/     RTL8723AE back end (g_r8723_ops)
 src/rtw/       RTL8821AE back end (g_rtw_ops)
 src/rtw88/     RTL8821CE (g_r88_ops) and RTL8822CE (g_r8822c_ops) back ends
 src/rtw89/     RTL8852AE back end (g_r89_ops)
-install/       RTLWIFI.NIF, PROTOCOL.INI.example, STARTUP.CMD.example, RTWMAC.CMD
-bin/           RTLWIFI.OS2, RTL8723A.FW, RTL8723B.FW, RTL8821AE.FW, RTL8821CE.FW, RTL8822CE.FW, RTL8852AE.FW, firmware licence
+install/       PROTOCOL.INI.example, STARTUP.CMD.example, RTWMAC.CMD
+bin/           RTLWIFI.OS2, RTLWIFI.NIF, RTL8723A.FW, RTL8723B.FW, RTL8821AE.FW, RTL8821CE.FW, RTL8822CE.FW, RTL8852AE.FW, firmware licence
 docs/          ARCHITECTURE.md, RTL8723AE.md, RTL8821CE.md, RTL8852AE.md
 tests/         Host tests (wlan/sta.c LLC + BA reorder, rtw89 firmware container parser)
 tools/         gen_tbl.py (8821AE), gen_tbl88.py (8821CE), gen_tbl8822c.py (8822CE), gen_tbl8723.py (8723AE)
