@@ -56,10 +56,10 @@ RTL8821AE: `src/rtw/rtw_tbl.c` is written by `tools/gen_tbl.py` from the Realtek
 python3 tools/gen_tbl.py <8821au-20210708>/hal/phydm/rtl8821a src/rtw/rtw_tbl.c pcie
 ```
 
-RTL8852AE: no generated C table file is needed; `src/rtw89/r89_fw.c` parses the trailing `RTW89_FW_ELEMENT_*` blocks (`BB_REG`, `RADIO_A`, `RADIO_B`, `RF_NCTL`) directly out of `bin/RTL8852AE.FW` in `g_fwblob` at init time.
+RTL8852AE: no generated C table file is needed; `src/rtw89/r89_fw.c` parses the trailing `RTW89_FW_ELEMENT_*` blocks (`BB_REG`, `RADIO_A`, `RADIO_B`, `RF_NCTL`) directly out of `bin/firmware/RTL8852AE.FW` in `g_fwblob` at init time.
 
 ## Host tests
 
 * `sh tests/llc/run.sh` (gcc): Ethernet <-> 802.11 LLC conversion in `src/wlan/sta.c`.
 * `sh tests/ba_reorder/run.sh` (gcc): Block Ack reorder buffer in `src/wlan/sta.c`.
-* `sh tests/r89_fw/run.sh` (gcc): `src/rtw89/r89_fw.c` multi-FW container and trailing element parser against the real `bin/RTL8852AE.FW`.
+* `sh tests/r89_fw/run.sh` (gcc): `src/rtw89/r89_fw.c` multi-FW container and trailing element parser against the real `bin/firmware/RTL8852AE.FW`.

@@ -50,12 +50,12 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 
 ## Install
 
-1. Copy `bin\RTLWIFI.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, and copy the firmware file(s) for your card(s) to `C:\IBMCOM\MACS\RTLWIFI`:
-   * RTL8723AE: `bin\RTL8723A.FW` and `bin\RTL8723B.FW`
-   * RTL8821AE: `bin\RTL8821AE.FW`
-   * RTL8821CE: `bin\RTL8821CE.FW`
-   * RTL8822CE: `bin\RTL8822CE.FW`
-   * RTL8852AE: `bin\RTL8852AE.FW`
+1. Copy `bin\RTLWIFI.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, and copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI`:
+   * RTL8723AE: `bin\firmware\RTL8723A.FW` and `bin\firmware\RTL8723B.FW`
+   * RTL8821AE: `bin\firmware\RTL8821AE.FW`
+   * RTL8821CE: `bin\firmware\RTL8821CE.FW`
+   * RTL8822CE: `bin\firmware\RTL8822CE.FW`
+   * RTL8852AE: `bin\firmware\RTL8852AE.FW`
 2. `CONFIG.SYS`: `DEVICE=C:\IBMCOM\MACS\RTLWIFI.OS2 /V`. Only one `WRND32$` driver can be loaded: remove or `REM` GenMAC, the RTL USB drivers, the older `RTL8821.OS2` / `RTL8821AE.OS2` / `RTL8821CE.OS2`, the iwlwifi or the QCA6174 driver line.
 3. `PROTOCOL.INI`: bind `RTLWIFI_NIF` as in `install\PROTOCOL.INI.example` (MPTS can do it too, with `RTLWIFI.NIF`). `NETADDRESS` is optional — by default the driver loads the firmware at boot and reads the card's real eFuse MAC before `NETBIND.EXE` binds `TCPIP$`.
 4. Reboot. No `STARTUP.CMD` firmware copy or `RTWMAC.CMD` is required (leftover `copy /b ... \DEV\WRND32$` lines in `STARTUP.CMD` are harmlessly ignored once the adapter is running). `copy \DEV\WRND32$ con` shows the state: `STATE=0064 READY`, `BOOTFW=3 ... up=0000`, and `MAC=... (firmware at boot)`.
@@ -67,7 +67,7 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 * `/F1`: loads firmware at `CMD_INIT` only (hardware bring-up deferred until first `\DEV\WRND32$` request).
 * `/NOFW` (or `/F0`): disables boot-time firmware loading; falls back to copying the `.FW` file to `\DEV\WRND32$` in `STARTUP.CMD` (see `install\STARTUP.CMD.example`; if firmware is missing from `\IBMCOM\MACS\RTLWIFI\` at boot, the driver also falls back gracefully without failing to load).
 
-Firmware, all Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under `bin\LICENCE.rtlwifi_firmware.txt`:
+Firmware, all Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under `bin\firmware\LICENCE.rtlwifi_firmware.txt`:
 
 * `RTL8723A.FW` = `rtlwifi/rtl8723fw.bin` (A-cut, signature `0x2301`).
 * `RTL8723B.FW` = `rtlwifi/rtl8723fw_B.bin` (B-cut, signature `0x2302`).
@@ -162,7 +162,8 @@ src/rtw/       RTL8821AE back end (g_rtw_ops)
 src/rtw88/     RTL8821CE (g_r88_ops) and RTL8822CE (g_r8822c_ops) back ends
 src/rtw89/     RTL8852AE back end (g_r89_ops)
 install/       PROTOCOL.INI.example, STARTUP.CMD.example, RTWMAC.CMD
-bin/           RTLWIFI.OS2, RTLWIFI.NIF, RTL8723A.FW, RTL8723B.FW, RTL8821AE.FW, RTL8821CE.FW, RTL8822CE.FW, RTL8852AE.FW, firmware licence
+bin/           RTLWIFI.OS2, RTLWIFI.NIF
+bin/firmware/  RTL8723A.FW, RTL8723B.FW, RTL8821AE.FW, RTL8821CE.FW, RTL8822CE.FW, RTL8852AE.FW, firmware licence
 docs/          ARCHITECTURE.md, RTL8723AE.md, RTL8821CE.md, RTL8852AE.md
 tests/         Host tests (wlan/sta.c LLC + BA reorder, rtw89 firmware container parser)
 tools/         gen_tbl.py (8821AE), gen_tbl88.py (8821CE), gen_tbl8822c.py (8822CE), gen_tbl8723.py (8723AE)

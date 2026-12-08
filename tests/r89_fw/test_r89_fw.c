@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
  * Host unit test for src/rtw89/r89_fw.c container & FW-element parser against
- * the real bin/RTL8852AE.FW firmware file.
+ * the real bin/firmware/RTL8852AE.FW firmware file.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +42,7 @@ static int g_fail = 0;
 
 int main(int argc, char **argv)
 {
-    const char *path = (argc > 1) ? argv[1] : "../../bin/RTL8852AE.FW";
+    const char *path = (argc > 1) ? argv[1] : "../../bin/firmware/RTL8852AE.FW";
     FILE *fp = fopen(path, "rb");
     long sz;
     unsigned char *buf;
