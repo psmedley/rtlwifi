@@ -15,18 +15,21 @@
 #include "drv.h"
 #include "r88.h"
 
+UCHAR  g88_is_8822c;
 USHORT g88_step, g88_pwr_fail, g88_fw_err;
 USHORT g88_fw_ver, g88_fw_sub, g88_fw_h2cfmt;
 ULONG  g88_fw_dbg7, g88_mcufw;
-UCHAR  g88_cut, g88_rfe, g88_pkg1, g88_rfe_btg, g88_xtal = 0x20, g88_swing2g, g88_swing5g, g88_thermal, g88_boardopt, g88_btset;
-UCHAR  g88_ef[512];
+UCHAR  g88_cut, g88_rfe, g88_pkg1, g88_rfe_btg, g88_xtal = 0x20, g88_swing2g, g88_swing5g;
+UCHAR  g88_thermal, g88_thermal_b, g88_boardopt, g88_btset;
+UCHAR  g88_cck_gi_l_bnd, g88_cck_gi_u_bnd;
+UCHAR  g88_ef[768];
 USHORT g88_ef_ok;
 USHORT g88_rsvd_boundary;
 static ULONG  g_syscfg;
 static USHORT g_was_on, g_ant_ok;
 
-/* ---- device table (rtw8821ce.c) ------------------------------------------------------------------------- */
-static char *g_devname = "no Realtek RTL8821CE adapter";
+/* ---- device table (rtw8821ce.c / rtw8822ce.c) ------------------------------------------------------------- */
+static char *g_devname = "no Realtek rtw88 adapter";
 
 static int r88_hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev)
 {
@@ -34,16 +37,35 @@ static int r88_hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev
    if (ven != 0x10EC)
       return 0;
    if (dev == 0xC821 || dev == 0xB821) {
+      g88_is_8822c = 0;
       g_devname = "Realtek RTL8821CE 802.11ac PCIe (1x1)";
       g_bar_cfg = 0x18;                         /* BAR2: memory registers (rtw_pci_io_mapping bar_id 2)        */
       g_bar_len = 0x00010000UL;
+      g_hw_nss = 1;
       return 1;
    }
    return 0;
 }
 
-static char *r88_hw_name(void)    { return g_devname; }
-static char *r88_hw_fw_name(void) { return "RTL8821CE.FW (Linux rtw88/rtw8821c_fw.bin)"; }
+static int r22c_hw_pci_match(USHORT ven, USHORT dev, USHORT subven, USHORT subdev)
+{
+   (void)subven; (void)subdev;
+   if (ven != 0x10EC)
+      return 0;
+   if (dev == 0xC822 || dev == 0xC82F) {
+      g88_is_8822c = 1;
+      g_devname = "Realtek RTL8822CE 802.11ac PCIe (2x2)";
+      g_bar_cfg = 0x18;
+      g_bar_len = 0x00010000UL;
+      g_hw_nss = 2;
+      return 1;
+   }
+   return 0;
+}
+
+static char *r88_hw_name(void)     { return g_devname; }
+static char *r88_hw_fw_name(void)  { return "RTL8821CE.FW (Linux rtw88/rtw8821c_fw.bin)"; }
+static char *r22c_hw_fw_name(void) { return "RTL8822CE.FW (Linux rtw88/rtw8822c_fw.bin)"; }
 static USHORT r88_boot_fw_files(const char **f1, const char **f2)
 {
    *f1 = "RTL8821CE.FW";
@@ -51,9 +73,21 @@ static USHORT r88_boot_fw_files(const char **f1, const char **f2)
    return 0;
 }
 
+static USHORT r22c_boot_fw_files(const char **f1, const char **f2)
+{
+   *f1 = "RTL8822CE.FW";
+   *f2 = NULL;
+   return 0;
+}
+
 static int r88_hw_fw_is_mine(UCHAR FAR *h, USHORT n)        /* struct rtw_fw_hdr: signature 0x8821             */
 {
    return n >= 2 && h[0] == 0x21 && h[1] == 0x88;       /* 0x88 is not ASCII: no debug command starts so         */
+}
+
+static int r22c_hw_fw_is_mine(UCHAR FAR *h, USHORT n)       /* struct rtw_fw_hdr: signature 0x8822             */
+{
+   return n >= 2 && h[0] == 0x22 && h[1] == 0x88;
 }
 
 /* ---- power sequences (rtw8821c.c, PCIe entries; every entry is for all cuts) ------------------------------- */
@@ -98,6 +132,52 @@ static const pw_t g_pw_off[] = {                 /* card_disable_flow_8821c     
    {0x0005, PW_WRITE, 0x04, 0x04},
    {0x0081, PW_WRITE, 0xC0, 0x00},
    {0x0090, PW_WRITE, 0x02, 0x00},
+   {0xFFFF, PW_END,   0x00, 0x00},
+};
+
+static const pw_t g_pw_on_22c[] = {              /* card_enable_flow_8822c (PCIe + ALL)                         */
+   {0x002E, PW_WRITE, 0x04, 0x04},              /* carddis_to_cardemu                                          */
+   {0x002D, PW_WRITE, 0x01, 0x00},
+   {0x007F, PW_WRITE, 0x80, 0x00},
+   {0x0005, PW_WRITE, 0x98, 0x00},
+   {0x0005, PW_WRITE, 0x1C, 0x00},              /* cardemu_to_act                                              */
+   {0x0075, PW_WRITE, 0x01, 0x01},
+   {0x0006, PW_POLL,  0x02, 0x02},
+   {0x0075, PW_WRITE, 0x01, 0x00},
+   {0x002E, PW_WRITE, 0x08, 0x00},
+   {0x0006, PW_WRITE, 0x01, 0x01},
+   {0x0005, PW_WRITE, 0x18, 0x00},
+   {0x1018, PW_WRITE, 0x04, 0x04},
+   {0x0005, PW_WRITE, 0x01, 0x01},
+   {0x0005, PW_POLL,  0x01, 0x00},
+   {0x0074, PW_WRITE, 0x20, 0x20},
+   {0x0071, PW_WRITE, 0x10, 0x00},
+   {0x0062, PW_WRITE, 0xE0, 0xE0},
+   {0x0061, PW_WRITE, 0xE0, 0x00},
+   {0x001F, PW_WRITE, 0xC0, 0x80},
+   {0x00EF, PW_WRITE, 0xC0, 0x80},
+   {0x1045, PW_WRITE, 0x10, 0x10},
+   {0x0010, PW_WRITE, 0x04, 0x04},
+   {0x1064, PW_WRITE, 0x02, 0x02},
+   {0xFFFF, PW_END,   0x00, 0x00},
+};
+
+static const pw_t g_pw_off_22c[] = {             /* card_disable_flow_8822c (PCIe + ALL)                        */
+   {0x0093, PW_WRITE, 0x08, 0x00},              /* act_to_cardemu                                              */
+   {0x001F, PW_WRITE, 0xFF, 0x00},
+   {0x00EF, PW_WRITE, 0xFF, 0x00},
+   {0x1045, PW_WRITE, 0x10, 0x00},
+   {0x0049, PW_WRITE, 0x02, 0x00},
+   {0x0006, PW_WRITE, 0x01, 0x01},
+   {0x0002, PW_WRITE, 0x02, 0x00},
+   {0x0005, PW_WRITE, 0x02, 0x02},
+   {0x0005, PW_POLL,  0x02, 0x00},
+   {0x0067, PW_WRITE, 0x20, 0x00},              /* cardemu_to_carddis                                          */
+   {0x0081, PW_WRITE, 0xC0, 0x00},
+   {0x0090, PW_WRITE, 0x02, 0x00},
+   {0x0092, PW_WRITE, 0xFF, 0x20},
+   {0x0093, PW_WRITE, 0xFF, 0x04},
+   {0x0005, PW_WRITE, 0x04, 0x04},
    {0xFFFF, PW_END,   0x00, 0x00},
 };
 
@@ -158,7 +238,7 @@ static int power_switch(int on)
    cur = rtw_r8(REG_CR) != 0xEA;
    if (cur == on)
       return 0;
-   if (pw_run(on ? g_pw_on : g_pw_off))
+   if (pw_run(g88_is_8822c ? (on ? g_pw_on_22c : g_pw_off_22c) : (on ? g_pw_on : g_pw_off)))
       return -1;
    return 1;
 }
@@ -361,7 +441,8 @@ static int fw_download(void)
    r88_trx_setup();                             /* reset descriptors and indexes (rtw_hci_setup)               */
    g88_h2c_box = 0;
    g88_h2c_seq = 0;
-   h2c_cmd(0x000001D1UL, 0UL);                  /* rtw_fw_set_recover_bt_device (8821C on PCIe)                */
+   if (!g88_is_8822c)
+      h2c_cmd(0x000001D1UL, 0UL);               /* rtw_fw_set_recover_bt_device (8821C on PCIe)                */
    g88_fw_err = 0;
    return 0;
 }
@@ -388,17 +469,31 @@ static int ef_byte(USHORT addr, UCHAR *out)
    return 0;
 }
 
+int r88_ef_phys(USHORT addr, UCHAR *out)
+{
+   if (ef_byte(addr, out)) {
+      *out = 0xFF;
+      return -1;
+   }
+   return 0;
+}
+
 static void efuse_read(void)
 {
    static UCHAR h1, h2, b0, b1;
-   USHORT p = 0, i, blk, w, li;
+   USHORT log_sz  = (USHORT)(g88_is_8822c ? 768 : 512);
+   USHORT phy_end = (USHORT)(g88_is_8822c ? (512 - 124) : (512 - 96));
+   USHORT p = 0, i, blk, w, li, mac_off;
    UCHAR  wen;
 
-   for (i = 0; i < 512; i++) g88_ef[i] = 0xFF;
+   for (i = 0; i < log_sz; i++) g88_ef[i] = 0xFF;
    g88_ef_ok = 0;
    w32_mask(REG_LDO_EFUSE_CTRL, 0x00000300UL, 0UL);   /* WiFi bank                                            */
-   w8_clr(REG_LDO_EFUSE_CTRL + 3, 0x80);              /* cfg_ldo25(false)                                     */
-   while (p + 1 < 512 - 96) {                          /* physical size - protected size                       */
+   if (g88_is_8822c)
+      w8_clr(REG_ANAPARLDO_POW_MAC, 0x01);             /* rtw8822c_cfg_ldo25(false)                            */
+   else
+      w8_clr(REG_LDO_EFUSE_CTRL + 3, 0x80);            /* rtw8821c_cfg_ldo25(false)                            */
+   while (p + 1 < phy_end) {                           /* physical size - protected size                       */
       if (ef_byte(p, &h1) || ef_byte((USHORT)(p + 1), &h2))
          return;
       if (h1 == 0xFF || ((h1 & 0x1F) == 0x0F && h2 == 0xFF))
@@ -416,7 +511,7 @@ static void efuse_read(void)
          if (wen & (1 << w))
             continue;
          li = (USHORT)((blk << 3) + (w << 1));
-         if (p + 1 > 512 - 96 || li + 1 > 511)
+         if (p + 1 > phy_end || li + 1 >= log_sz)
             return;
          if (ef_byte(p, &b0) || ef_byte((USHORT)(p + 1), &b1))
             return;
@@ -426,57 +521,174 @@ static void efuse_read(void)
       }
    }
    g88_ef_ok = 1;
-   g88_rfe = (UCHAR)(g88_ef[0xCA] & 0x1F);
-   g88_pkg1 = (UCHAR)((g88_ef[0xCA] & 0x20) ? 1 : 0);
-   if (g88_ef[0xCA] == 0xFF) { g88_rfe = 0; g88_pkg1 = 0; }
-   g88_rfe_btg = (UCHAR)(g88_rfe == 2 || g88_rfe == 4 || g88_rfe == 7 || g88_rfe == 0x0A || g88_rfe == 0x0C || g88_rfe == 0x0F);
-   g88_xtal = (UCHAR)(g88_ef[0xB9] == 0xFF ? 0 : g88_ef[0xB9]);
-   g88_thermal = g88_ef[0xBA];
+   if (g88_is_8822c) {
+      g88_rfe = (UCHAR)(g88_ef[0xCA] == 0xFF ? 0 : g88_ef[0xCA]);
+      g88_pkg1 = 0;
+      g88_rfe_btg = 0;
+      g88_xtal = (UCHAR)(g88_ef[0xB9] == 0xFF ? 0x20 : (g88_ef[0xB9] & 0x7F));
+      g88_thermal = g88_ef[0xD0];
+      g88_thermal_b = g88_ef[0xD1];
+      mac_off = 0x120;
+   } else {
+      g88_rfe = (UCHAR)(g88_ef[0xCA] & 0x1F);
+      g88_pkg1 = (UCHAR)((g88_ef[0xCA] & 0x20) ? 1 : 0);
+      if (g88_ef[0xCA] == 0xFF) { g88_rfe = 0; g88_pkg1 = 0; }
+      g88_rfe_btg = (UCHAR)(g88_rfe == 2 || g88_rfe == 4 || g88_rfe == 7 || g88_rfe == 0x0A || g88_rfe == 0x0C || g88_rfe == 0x0F);
+      g88_xtal = (UCHAR)(g88_ef[0xB9] == 0xFF ? 0 : g88_ef[0xB9]);
+      g88_thermal = g88_ef[0xBA];
+      g88_thermal_b = 0;
+      mac_off = 0xD0;
+   }
    g88_boardopt = (UCHAR)(g88_ef[0xC1] == 0xFF ? 0 : g88_ef[0xC1]);
    g88_btset = g88_ef[0xC3];
    g88_swing2g = (UCHAR)(g88_ef[0xC6] == 0xFF ? 0 : g88_ef[0xC6]);
    g88_swing5g = (UCHAR)(g88_ef[0xC7] == 0xFF ? 0 : g88_ef[0xC7]);
-   if (!(g88_ef[0xD0] & 1) && (g88_ef[0xD0] & g88_ef[0xD1] & g88_ef[0xD2] & g88_ef[0xD3] & g88_ef[0xD4] & g88_ef[0xD5]) != 0xFF)
+   if (!(g88_ef[mac_off] & 1) &&
+       (g88_ef[mac_off] & g88_ef[mac_off + 1] & g88_ef[mac_off + 2] &
+        g88_ef[mac_off + 3] & g88_ef[mac_off + 4] & g88_ef[mac_off + 5]) != 0xFF)
       for (i = 0; i < 6; i++)
-         g_hw_mac[i] = g88_ef[0xD0 + i];         /* struct rtw8821ce_efuse: mac_addr at 0xD0                     */
+         g_hw_mac[i] = g88_ef[mac_off + i];
 }
 
 /* ---- MAC set-up (mac.c rtw_mac_init) ------------------------------------------------------------------------ */
+static void mac_init_22c(void)                   /* rtw8822c_mac_init                                           */
+{
+   USHORT n, v16;
+
+   rtw_w8(REG_FWHW_TXQ_CTRL, (UCHAR)(rtw_r8(REG_FWHW_TXQ_CTRL) | 0x80));
+   rtw_w8(REG_FWHW_TXQ_CTRL + 1, 0x1F);
+   rtw_w16(REG_SPEC_SIFS, 0x100A);
+   rtw_w32(REG_SIFS, 0x100A0E0AUL);
+   rtw_w16(REG_RESP_SIFS_CCK, 0x0A0A);
+   rtw_w16(REG_RESP_SIFS_OFDM, 0x0E0E);
+
+   rtw_w32(REG_DARFRC, 0x01000000UL);
+   rtw_w32(REG_DARFRCH, 0x08070504UL);
+   rtw_w32(REG_RARFRCH, 0x08070504UL);
+   rtw_w32(REG_ARFR0, 0xFE01F010UL);
+   rtw_w32(REG_ARFRH0, 0x40000000UL);
+   rtw_w32(REG_ARFR1_V1, 0x003FF010UL);
+   rtw_w32(REG_ARFRH1_V1, 0x40000000UL);
+   rtw_w32(REG_ARFR4, 0x0600F010UL);
+   rtw_w32(REG_ARFRH4, 0x400003E0UL);
+   rtw_w32(REG_ARFR5, 0x0600F015UL);
+   rtw_w32(REG_ARFRH5, 0x000000E0UL);
+
+   rtw_w8(REG_AMPDU_MAX_TIME_V1, 0x70);
+   w8_set(REG_TX_HANG_CTRL, 0x04);
+   n = 0x01E0 | 0x0800;
+   rtw_w8(REG_PRECNT_CTRL, (UCHAR)n);
+   rtw_w8(REG_PRECNT_CTRL + 1, (UCHAR)(n >> 8));
+   rtw_w32(REG_PROT_MODE_CTRL, 0x3F3F08FFUL);
+   rtw_w16(REG_BAR_MODE_CTRL + 2, 0x0801);
+   rtw_w8(REG_FAST_EDCA_VOVI, 0x06);
+   rtw_w8(REG_FAST_EDCA_VOVI + 2, 0x06);
+   rtw_w8(REG_FAST_EDCA_BEBK, 0x06);
+   rtw_w8(REG_FAST_EDCA_BEBK + 2, 0x06);
+   w8_clr(REG_LIFETIME_EN, 0x20);               /* close BA parser                                              */
+   w32_clr(REG_RRSR, 0x00600000UL);
+
+   rtw_w32(REG_EDCA_VO_PARAM, 0x002FA226UL);
+   rtw_w32(REG_EDCA_VI_PARAM, 0x005EA328UL);
+   rtw_w32(REG_EDCA_BE_PARAM, 0x005EA42BUL);
+   rtw_w32(REG_EDCA_BK_PARAM, 0x0000A44FUL);
+   rtw_w8(REG_PIFS, 0x1C);
+   w8_clr(REG_TX_PTCL_CTRL + 1, 0x10);
+   w8_set(REG_RD_CTRL + 1, 0x07);
+
+   w32_clr(REG_AFE_XTAL_CTRL, 0x00300000UL);    /* MAC clock 80 MHz                                             */
+   rtw_w8(REG_USTIME_TSF, 80);
+   rtw_w8(REG_USTIME_EDCA, 80);
+
+   w8_set(REG_MISC_CTRL, 0x0B);                 /* BIT_EN_FREE_CNT | BIT_DIS_SECOND_CCA                         */
+   w8_clr(REG_TIMER0_SRC_SEL, 0x70);
+   rtw_w16(REG_TXPAUSE, 0);
+   rtw_w8(REG_SLOT, 0x09);
+   rtw_w32(REG_RD_NAV_NXT, 0x001B0005UL);
+   rtw_w16(REG_RXTSF_OFFSET_CCK, 0x3030);
+   w8_set(REG_BCN_CTRL, 0x08);
+   rtw_w32(REG_TBTT_PROHIBIT, 0x00006404UL);
+   rtw_w8(REG_DRVERLYINT, 0x04);
+   rtw_w8(REG_BCN_CTRL_CLINT0, 0x10);
+   rtw_w8(REG_BCNDMATIM, 0x02);
+   rtw_w8(REG_BCN_MAX_ERR, 0xFF);
+
+   rtw_w32(REG_MAR, 0xFFFFFFFFUL);
+   rtw_w32(REG_MAR + 4, 0xFFFFFFFFUL);
+   rtw_w8(REG_BBPSF_CTRL + 2, 0x84);
+   rtw_w8(REG_ACKTO, 0x21);
+   rtw_w8(REG_ACKTO_CCK, 0x6A);
+   rtw_w16(REG_EIFS, 0x0040);
+   rtw_w8(REG_NAV_CTRL + 2, 0xC8);
+   rtw_w8(REG_WMAC_TRXPTCL_CTL_H + 2, 0x05);
+   rtw_w16(REG_RXFLTMAP0, 0xFFFF);
+   rtw_w16(REG_RXFLTMAP1, 0xFFFF);
+   rtw_w16(REG_RXFLTMAP2, 0xFFFF);
+   rtw_w32(REG_RCR, R88_RCR_SCAN);
+   rtw_w8(REG_RX_PKT_LIMIT, 12288 >> 9);
+   rtw_w8(REG_TCR + 2, 0x30);
+   rtw_w8(REG_TCR + 1, 0x30);
+   w32_set(REG_GENERAL_OPTION, 0x00000200UL);
+   rtw_w32(REG_WMAC_OPTION_FUNCTION + 8, 0xB0810041UL);
+   rtw_w8(REG_WMAC_OPTION_FUNCTION + 4, 0x98);
+
+   v16 = (USHORT)((rtw_r16(REG_RXPSF_CTRL + 2) & 0xF00F) | 0x0550);
+   rtw_w16(REG_RXPSF_CTRL + 2, v16);
+   rtw_w16(REG_RXPSF_CTRL, 0x3F80);
+   rtw_w32(REG_RXPSF_TYPE_CTRL, 0xFFFFFFFFUL);
+   v16 = (USHORT)((rtw_r16(REG_RXPSF_CTRL) & (USHORT)~0x0077) | 0x0007);
+   rtw_w16(REG_RXPSF_CTRL, v16);
+   w8_set(REG_SND_PTCL_CTRL, 0x40);
+   rtw_w32(REG_INT_MIG, 0UL);
+}
+
 static int mac_init(void)
 {
    USHORT n;
-   ULONG  v, wp, rp;
+   ULONG  v, wp, rp, h2c_addr;
 
-   /* txdma_queue_mapping, rqpn_table_8821c[1]: VO, VI normal; BE, BK low; MG extra; HI high */
+   /* txdma_queue_mapping, rqpn_table[1]: VO, VI normal; BE, BK low; MG extra; HI high */
    rtw_w16(REG_TXDMA_PQ_MAP, 0xC5A0);
    rtw_w8(REG_CR, 0);
    rtw_w8(REG_CR, 0xFF);                        /* MAC_TRX_ENABLE                                               */
    rtw_w32(REG_H2CQ_CSR, 0x80000000UL);
-   /* priority_queue_cfg: 512 pages of 128 bytes; 52 reserved (driver 8, H2C extra info 24, static info 8, H2C queue 8,
-    * firmware TX buffer 4) from page 460; page_table_8821c[1]: high 16, normal 16, low 16, extra 14, gap 1 */
-   g88_rsvd_boundary = 460;
-   rtw_w16(REG_FIFOPAGE_INFO_1, 16);
-   rtw_w16(REG_FIFOPAGE_INFO_2, 16);
-   rtw_w16(REG_FIFOPAGE_INFO_3, 16);
-   rtw_w16(REG_FIFOPAGE_INFO_4, 14);
-   rtw_w16(REG_FIFOPAGE_INFO_5, 460 - 16 - 16 - 16 - 14 - 1);
+   /* priority_queue_cfg:
+    *   8821C: 512 pages, 52 reserved from 460; pq = 16/16/16/14/gap 1; rxff = 16384; H2C at page 500
+    *   8822C: 2048 pages, 110 reserved (16+24+8+8+4+50) from 1938; pq = 64/64/64/64/gap 1; rxff = 24576; H2C at 1986 */
+   if (g88_is_8822c) {
+      g88_rsvd_boundary = 1938;
+      rtw_w16(REG_FIFOPAGE_INFO_1, 64);
+      rtw_w16(REG_FIFOPAGE_INFO_2, 64);
+      rtw_w16(REG_FIFOPAGE_INFO_3, 64);
+      rtw_w16(REG_FIFOPAGE_INFO_4, 64);
+      rtw_w16(REG_FIFOPAGE_INFO_5, 1938 - 64 - 64 - 64 - 64 - 1);
+      h2c_addr = 1986UL << 7;
+   } else {
+      g88_rsvd_boundary = 460;
+      rtw_w16(REG_FIFOPAGE_INFO_1, 16);
+      rtw_w16(REG_FIFOPAGE_INFO_2, 16);
+      rtw_w16(REG_FIFOPAGE_INFO_3, 16);
+      rtw_w16(REG_FIFOPAGE_INFO_4, 14);
+      rtw_w16(REG_FIFOPAGE_INFO_5, 460 - 16 - 16 - 16 - 14 - 1);
+      h2c_addr = 500UL << 7;
+   }
    w32_set(REG_RQPN_CTRL_2, 0x80000000UL);      /* BIT_LD_RQPN                                                  */
-   rtw_w16(REG_FIFOPAGE_CTRL_2, 460);
+   rtw_w16(REG_FIFOPAGE_CTRL_2, g88_rsvd_boundary);
    w8_set(REG_FWHW_TXQ_CTRL + 2, 0x10);         /* BIT_EN_WR_FREE_TAIL                                          */
-   rtw_w16(REG_BCNQ_BDNY_V1, 460);
-   rtw_w16(REG_FIFOPAGE_CTRL_2 + 2, 460);
-   rtw_w16(REG_BCNQ1_BDNY_V1, 460);
-   rtw_w32(REG_RXFF_BNDY, 16384UL - 256 - 1);   /* rxff_size - C2H_PKT_BUF - 1                                  */
+   rtw_w16(REG_BCNQ_BDNY_V1, g88_rsvd_boundary);
+   rtw_w16(REG_FIFOPAGE_CTRL_2 + 2, g88_rsvd_boundary);
+   rtw_w16(REG_BCNQ1_BDNY_V1, g88_rsvd_boundary);
+   rtw_w32(REG_RXFF_BNDY, (g88_is_8822c ? 24576UL : 16384UL) - 256UL - 1UL);
    w8_set(REG_AUTO_LLT_V1, 0x01);               /* BIT_AUTO_INIT_LLT_V1                                         */
    if (!r88_hw_ready(REG_AUTO_LLT_V1, 0x00000001UL, 0UL))
       return -1;
    rtw_w8(REG_CR + 3, 0);
-   /* init_h2c: the H2C queue in pages 500..507 */
-   v = (rtw_r32(REG_H2C_HEAD) & 0xFFFC0000UL) | (500UL << 7);
+   /* init_h2c */
+   v = (rtw_r32(REG_H2C_HEAD) & 0xFFFC0000UL) | h2c_addr;
    rtw_w32(REG_H2C_HEAD, v);
-   v = (rtw_r32(REG_H2C_READ_ADDR) & 0xFFFC0000UL) | (500UL << 7);
+   v = (rtw_r32(REG_H2C_READ_ADDR) & 0xFFFC0000UL) | h2c_addr;
    rtw_w32(REG_H2C_READ_ADDR, v);
-   v = (rtw_r32(REG_H2C_TAIL) & 0xFFFC0000UL) | ((500UL << 7) + 1024UL);
+   v = (rtw_r32(REG_H2C_TAIL) & 0xFFFC0000UL) | (h2c_addr + 1024UL);
    rtw_w32(REG_H2C_TAIL, v);
    rtw_w8(REG_H2C_INFO, (UCHAR)((rtw_r8(REG_H2C_INFO) & 0xFC) | 0x01));
    rtw_w8(REG_H2C_INFO, (UCHAR)((rtw_r8(REG_H2C_INFO) & 0xFB) | 0x04));
@@ -485,44 +697,48 @@ static int mac_init(void)
    rp = rtw_r32(REG_H2C_PKT_READADDR) & 0x3FFFFUL;
    if (wp != rp)
       return -2;                                /* "H2C queue mismatch"                                         */
-   /* rtw8821c_mac_init */
-   rtw_w8(REG_AMPDU_MAX_TIME_V1, 0x70);
-   w8_set(REG_TX_HANG_CTRL, 0x04);              /* BIT_EN_EOF_V1                                                */
-   n = 0x1E4 | 0x0800;                          /* WLAN_PRE_TXCNT_TIME_TH | BIT_EN_PRECNT                       */
-   rtw_w8(REG_PRECNT_CTRL, (UCHAR)n);
-   rtw_w8(REG_PRECNT_CTRL + 1, (UCHAR)(n >> 8));
-   rtw_w32(REG_PROT_MODE_CTRL, 0x202008FFUL);   /* RTS length 0xFF, RTS time 8, max agg 0x20, RTS max agg 0x20  */
-   rtw_w16(REG_BAR_MODE_CTRL + 2, 0x0801);      /* BAR retry 1, RA try rate agg limit 8                         */
-   rtw_w8(REG_FAST_EDCA_VOVI, 0x06);
-   rtw_w8(REG_FAST_EDCA_VOVI + 2, 0x06);
-   rtw_w8(REG_FAST_EDCA_BEBK, 0x06);
-   rtw_w8(REG_FAST_EDCA_BEBK + 2, 0x06);
-   w8_set(REG_INIRTS_RATE_SEL, 0x20);
-   w8_clr(REG_TIMER0_SRC_SEL, 0x70);            /* BIT_TSFT_SEL_TIMER0                                          */
-   rtw_w16(REG_TXPAUSE, 0);
-   rtw_w8(REG_SLOT, 0x09);
-   rtw_w8(REG_PIFS, 0x19);
-   rtw_w32(REG_SIFS, 0x10100E0AUL);             /* CCK cont 0xA, OFDM cont 0xE, CCK TRX 0x10, OFDM TRX 0x10     */
-   rtw_w16(REG_EDCA_VO_PARAM + 2, 0x0186);
-   rtw_w16(REG_EDCA_VI_PARAM + 2, 0x03BC);
-   rtw_w32(REG_RD_NAV_NXT, 0x001B0005UL);       /* WLAN_NAV_CFG                                                 */
-   rtw_w16(REG_RXTSF_OFFSET_CCK, 0x3030);
-   w8_set(REG_BCN_CTRL, 0x08);                  /* BIT_EN_BCN_FUNCTION                                          */
-   rtw_w32(REG_TBTT_PROHIBIT, 0x00006404UL);    /* WLAN_TBTT_PROHIBIT | hold 0x64 << 8                          */
-   rtw_w8(REG_DRVERLYINT, 0x04);
-   rtw_w8(REG_BCNDMATIM, 0x02);
-   w8_clr(REG_TX_PTCL_CTRL + 1, 0x10);          /* BIT_SIFS_BK_EN >> 8                                          */
-   rtw_w32(REG_RXFLTMAP0, 0x0FFFFFFFUL);
-   rtw_w16(REG_RXFLTMAP2, 0xFFFF);
-   rtw_w32(REG_RCR, R88_RCR_SCAN);
-   rtw_w8(REG_RX_PKT_LIMIT, 12288 >> 9);
-   rtw_w8(REG_TCR + 2, 0x30);
-   rtw_w8(REG_TCR + 1, 0x30);
-   rtw_w8(REG_ACKTO_CCK, 0x40);
-   w8_set(REG_WMAC_TRXPTCL_CTL_H, 0x02);
-   w8_set(REG_SND_PTCL_CTRL, 0x40);             /* BIT_DIS_CHK_VHTSIGB_CRC                                      */
-   rtw_w32(REG_WMAC_OPTION_FUNCTION + 8, 0xB0810041UL);
-   rtw_w8(REG_WMAC_OPTION_FUNCTION + 4, 0x98);
+   if (g88_is_8822c) {
+      mac_init_22c();
+   } else {
+      /* rtw8821c_mac_init */
+      rtw_w8(REG_AMPDU_MAX_TIME_V1, 0x70);
+      w8_set(REG_TX_HANG_CTRL, 0x04);           /* BIT_EN_EOF_V1                                                */
+      n = 0x1E4 | 0x0800;                       /* WLAN_PRE_TXCNT_TIME_TH | BIT_EN_PRECNT                       */
+      rtw_w8(REG_PRECNT_CTRL, (UCHAR)n);
+      rtw_w8(REG_PRECNT_CTRL + 1, (UCHAR)(n >> 8));
+      rtw_w32(REG_PROT_MODE_CTRL, 0x202008FFUL); /* RTS length 0xFF, RTS time 8, max agg 0x20, RTS max agg 0x20 */
+      rtw_w16(REG_BAR_MODE_CTRL + 2, 0x0801);   /* BAR retry 1, RA try rate agg limit 8                         */
+      rtw_w8(REG_FAST_EDCA_VOVI, 0x06);
+      rtw_w8(REG_FAST_EDCA_VOVI + 2, 0x06);
+      rtw_w8(REG_FAST_EDCA_BEBK, 0x06);
+      rtw_w8(REG_FAST_EDCA_BEBK + 2, 0x06);
+      w8_set(REG_INIRTS_RATE_SEL, 0x20);
+      w8_clr(REG_TIMER0_SRC_SEL, 0x70);         /* BIT_TSFT_SEL_TIMER0                                          */
+      rtw_w16(REG_TXPAUSE, 0);
+      rtw_w8(REG_SLOT, 0x09);
+      rtw_w8(REG_PIFS, 0x19);
+      rtw_w32(REG_SIFS, 0x10100E0AUL);          /* CCK cont 0xA, OFDM cont 0xE, CCK TRX 0x10, OFDM TRX 0x10     */
+      rtw_w16(REG_EDCA_VO_PARAM + 2, 0x0186);
+      rtw_w16(REG_EDCA_VI_PARAM + 2, 0x03BC);
+      rtw_w32(REG_RD_NAV_NXT, 0x001B0005UL);    /* WLAN_NAV_CFG                                                 */
+      rtw_w16(REG_RXTSF_OFFSET_CCK, 0x3030);
+      w8_set(REG_BCN_CTRL, 0x08);               /* BIT_EN_BCN_FUNCTION                                          */
+      rtw_w32(REG_TBTT_PROHIBIT, 0x00006404UL); /* WLAN_TBTT_PROHIBIT | hold 0x64 << 8                          */
+      rtw_w8(REG_DRVERLYINT, 0x04);
+      rtw_w8(REG_BCNDMATIM, 0x02);
+      w8_clr(REG_TX_PTCL_CTRL + 1, 0x10);       /* BIT_SIFS_BK_EN >> 8                                          */
+      rtw_w32(REG_RXFLTMAP0, 0x0FFFFFFFUL);
+      rtw_w16(REG_RXFLTMAP2, 0xFFFF);
+      rtw_w32(REG_RCR, R88_RCR_SCAN);
+      rtw_w8(REG_RX_PKT_LIMIT, 12288 >> 9);
+      rtw_w8(REG_TCR + 2, 0x30);
+      rtw_w8(REG_TCR + 1, 0x30);
+      rtw_w8(REG_ACKTO_CCK, 0x40);
+      w8_set(REG_WMAC_TRXPTCL_CTL_H, 0x02);
+      w8_set(REG_SND_PTCL_CTRL, 0x40);          /* BIT_DIS_CHK_VHTSIGB_CRC                                      */
+      rtw_w32(REG_WMAC_OPTION_FUNCTION + 8, 0xB0810041UL);
+      rtw_w8(REG_WMAC_OPTION_FUNCTION + 4, 0x98);
+   }
    /* rtw_drv_info_cfg */
    rtw_w8(REG_RX_DRVINFO_SZ, 4);
    rtw_w8(REG_TRXFF_BNDY + 1, (UCHAR)((rtw_r8(REG_TRXFF_BNDY + 1) & 0xF0) | 0x0F));
@@ -569,8 +785,54 @@ static void coex_ant_switch_wlg(void)            /* rtw8821c_coex_cfg_ant_switch
    g_ant_ok = 1;
 }
 
+static void coex_init_22c(void)
+{
+   w8_set(REG_SYS_FUNC_EN, 0x03);
+   /* rtw8822c_coex_cfg_gnt_debug */
+   w32_clr(REG_PAD_CTRL1, 0x00100000UL | 0x01000000UL | 0x00008000UL);
+   w32_clr(REG_GPIO_MUXCFG, 0x00080000UL);
+   w32_clr(REG_SYS_SDIO_CTRL, 0x08000000UL);
+   /* rtw8822c_coex_cfg_init */
+   w8_set(REG_BCN_CTRL, 0x08);
+   w8_mask(REG_BT_TDMA_TIME, 0x3F, 0x05);
+   rtw_w8(REG_BT_STAT_CTRL, 0x01);
+   w32_set(REG_GPIO_MUXCFG, 0x00000020UL | 0x00000200UL);
+   w8_set(REG_QUEUE_CTRL, 0x10);
+   w8_clr(REG_QUEUE_CTRL, 0x20);
+   w16_set(REG_BT_COEX_V2, 0x1000);
+   w8_clr(REG_DUMMY_PAGE4_V1, 0x03);
+   r88_rf_write_p(1, 0x01, 0x40000UL);
+   /* rtw8822c_coex_cfg_rfe_type: disable LTE coex on WiFi side */
+   ltecoex_mask(0x38, 0x00000080UL, 0UL);
+   ltecoex_mask(0xA0, 0x0000FFFFUL, 0xFFFFUL);
+   ltecoex_mask(0xA4, 0x0000FFFFUL, 0xFFFFUL);
+   w8_mask(REG_BT_COEX_TABLE_H + 0, 0x08, 1);
+   w8_mask(REG_BT_COEX_TABLE_H + 0, 0x10, 1);
+   w8_mask(REG_BT_COEX_TABLE_H + 3, 0x08, 1);
+   /* COEX_SET_ANT_WONLY: WiFi owns path, ignore GNT_BT */
+   ltecoex_mask(0x38, 0x0000C000UL, 1UL);
+   ltecoex_mask(0x38, 0x00000C00UL, 1UL);
+   ltecoex_mask(0x38, 0x00003000UL, 3UL);
+   ltecoex_mask(0x38, 0x00000300UL, 3UL);
+   w8_set(REG_SYS_SDIO_CTRL + 3, 0x04);
+   w8_mask(0x1860, 0x08, 1);
+   w8_mask(0x4160, 0x08, 1);
+   w8_mask(0x1CA7, 0x08, 1);
+   rtw_w16(REG_WIFI_BT_INFO, 0x8003);
+   if (g88_btset & 0x01) {
+      rtw_w32(REG_BT_COEX_TABLE0, 0x55555555UL);
+      rtw_w32(REG_BT_COEX_TABLE1, 0x55555555UL);
+      rtw_w32(REG_BT_COEX_BRK, 0xF0FFFFFFUL);
+   }
+   g_ant_ok = 1;
+}
+
 static void coex_init(void)
 {
+   if (g88_is_8822c) {
+      coex_init_22c();
+      return;
+   }
    /* rtw_coex_power_on_setting */
    w8_set(REG_SYS_FUNC_EN, 0x03);
    w32_clr(REG_PAD_CTRL1, 0x00100000UL | 0x01000000UL | 0x00008000UL);   /* gnt debug: BTGP_SPI/JTAG, LED1DIS   */
@@ -619,13 +881,32 @@ static int fail(const char *what, ULONG v)
    return -1;
 }
 
-/* PCIe PHY parameter (rtw_pci_phy_cfg: pcie_gen1_param_8821c, MDIO 0x09 = 0x6380) and the completion timeout off */
+static void dbi_w8(USHORT addr, UCHAR data)      /* rtw_dbi_write8 (pci.c)                                      */
+{
+   USHORT rem = (USHORT)(addr & 3);
+   USHORT wa  = (USHORT)((addr & 0x0FFC) | ((1 << rem) << 12));
+   USHORT n;
+
+   rtw_w8((USHORT)(REG_DBI_WDATA_V1 + rem), data);
+   rtw_w16(REG_DBI_FLAG_V1, wa);
+   rtw_w8(REG_DBI_FLAG_V1 + 2, 0x01);           /* BIT_DBI_WFLAG >> 16                                          */
+   for (n = 0; n < 20 && rtw_r8(REG_DBI_FLAG_V1 + 2); n++)
+      dd_udelay(10);
+}
+
+/* PCIe PHY / interface cfg (rtw_pci_phy_cfg + rtw_pci_interface_cfg) */
 static void pcie_cfg(void)
 {
    USHORT n;
    UCHAR  cap;
    USHORT guard = 0;
 
+   if (g88_is_8822c) {
+      dbi_w8(0x0725, 0);                        /* RTK_PCIE_CLKDLY_CTRL = 0                                     */
+      if (g88_cut >= 3)                         /* RTW_CHIP_VER_CUT_D                                           */
+         w32_mask(REG_HCI_MIX_CFG, 0x04000000UL, 1UL);
+      return;
+   }
    rtw_w16(REG_MDIO_V1, 0x6380);
    rtw_w8(REG_PCIE_MIX_CFG, 0x09);
    rtw_w8(REG_PCIE_MIX_CFG + 3, 0);             /* page 0, gen 1                                                */
@@ -690,7 +971,12 @@ static int r88_hw_up(void)
    step(6);
    efuse_read();
    ndis_adopt_hw_mac(g_hw_mac);
-   if (g88_rfe != 0 && g88_rfe != 2 && g88_rfe != 4 && g88_rfe != 6)
+   if (g88_is_8822c) {
+      if (g88_rfe == 5)
+         w32_mask(REG_ANAPARSW_MAC_0, 0x30000000UL, 1UL);
+      if (g88_rfe > 6)
+         tstr("[r88: 8822CE RFE type > 6; default tables]");
+   } else if (g88_rfe != 0 && g88_rfe != 2 && g88_rfe != 4 && g88_rfe != 6)
       tstr("[r88: RFE type not supported by Linux either; default tables]");
    step(7);
    if ((rc = mac_init()) != 0)
@@ -704,12 +990,12 @@ static int r88_hw_up(void)
    if (!g_boot_irq_pend)
       r88_irq_enable();                            /* rtw_hci_start                                                */
    fmemset((UCHAR FAR *)body, 0, sizeof(body));
-   body[2] = (UCHAR)(508 - 460);                /* general info: firmware TX boundary                          */
+   body[2] = (UCHAR)(g88_is_8822c ? (1994 - 1938) : (508 - 460)); /* general info: firmware TX boundary           */
    h2c_pkt(0x0D, (UCHAR FAR *)body, 4);
-   body[0] = g88_rfe;                             /* PHYDM info: RFE, RF type 1T1R (4), cut, antennas A / A       */
-   body[1] = 4;
+   body[0] = g88_rfe;                             /* PHYDM info: RFE, RF type (2T2R=2 / 1T1R=4), cut, antennas    */
+   body[1] = (UCHAR)(g88_is_8822c ? 2 : 4);
    body[2] = g88_cut;
-   body[3] = 0x11;
+   body[3] = (UCHAR)(g88_is_8822c ? 0x33 : 0x11);
    h2c_pkt(0x11, (UCHAR FAR *)body, 8);
    coex_init();
    step(10);
@@ -748,14 +1034,16 @@ static void r88_hw_down(void)
 /* ---- status ---------------------------------------------------------------------------------------------------- */
 static void r88_hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), void (*nl)(void))
 {
-   ps("R88 step="); ph(g88_step, 2); ps(" warm="); ph(g_was_on, 1); ps(" SYSCFG1="); ph(g_syscfg, 8);
+   ps(g88_is_8822c ? "R8822C step=" : "R88 step="); ph(g88_step, 2); ps(" warm="); ph(g_was_on, 1); ps(" SYSCFG1="); ph(g_syscfg, 8);
    ps(" cut="); ph(g88_cut, 1); ps(" pwrfail="); ph(g88_pwr_fail, 2); nl();
    ps("FW ver="); ph(g88_fw_ver, 4); ps(" sub="); ph(g88_fw_sub, 2); ps(" h2cfmt="); ph(g88_fw_h2cfmt, 4);
    ps(" FWERR="); ph(g88_fw_err, 1); ps(" MCUFW="); ph(g88_mcufw, 8); ps(" FWDBG7="); ph(g88_fw_dbg7, 8);
    ps(" H2CBUSY="); ph(g88_h2c_busy, 4); ps(" H2CSEQ="); ph(g88_h2c_seq, 4); nl();
    ps("EFUSE ok="); ph(g88_ef_ok, 1); ps(" rfe="); ph(g88_rfe, 2); ps(" pkg1="); ph(g88_pkg1, 1); ps(" btg="); ph(g88_rfe_btg, 1);
    ps(" tables="); ph(g88_tblvar, 1); ps(" xtal="); ph(g88_xtal, 2); ps(" board="); ph(g88_boardopt, 2); ps(" bt="); ph(g88_btset, 2);
-   ps(" swing="); ph(g88_swing2g, 2); ph(g88_swing5g, 2); ps(" thermal="); ph(g88_thermal, 2); ps(" ant="); ph(g_ant_ok, 1); nl();
+   ps(" swing="); ph(g88_swing2g, 2); ph(g88_swing5g, 2); ps(" thermal="); ph(g88_thermal, 2);
+   if (g88_is_8822c) { ps("/"); ph(g88_thermal_b, 2); }
+   ps(" ant="); ph(g_ant_ok, 1); nl();
    ps("PHY ch="); ph(g88_channel, 2); ps(" width="); ph(g88_bw, 1); ps(" (0 20, 1 40, 2 80 MHz)"); ps(" band="); ph(g88_band, 1); ps(" igi="); ph(g88_igi, 2);
    ps(" txp cck/ofdm/ht="); ph(g88_txp_cck, 2); ps("/"); ph(g88_txp_ofdm, 2); ps("/"); ph(g88_txp_ht, 2);
    ps(" IQK mode="); ph(g88_iqk_mode, 1); ps(" n="); ph(g88_iqk_n, 4); ps(" ok="); ph(g88_iqk_ok, 4); ps(" ms="); ph(g88_iqk_ms, 4); nl();
@@ -834,6 +1122,10 @@ static int r88_hw_cmd(char *c)
       a = hexv(&p);
       if (*skip(p)) { v = hexv(&p); r88_rf_write((UCHAR)a, v); }
       tstr("[rf "); th8((UCHAR)a); tcom('='); th32(r88_rf_read((UCHAR)a)); tcom(']'); tnl();
+   } else if (is(c, "rfb") && g88_is_8822c) {
+      a = hexv(&p);
+      if (*skip(p)) { v = hexv(&p); r88_rf_write_p(1, (UCHAR)a, v); }
+      tstr("[rfb "); th8((UCHAR)a); tcom('='); th32(r88_rf_read_p(1, (UCHAR)a)); tcom(']'); tnl();
    } else if (is(c, "ch")) {
       if (g_hw_ready && !g_joined) { v = hexv(&p); r88_set_channel((UCHAR)v); g88_curch = (UCHAR)v; }
    } else if (is(c, "iqk")) {
@@ -862,6 +1154,33 @@ const hw_ops_t g_r88_ops = {
    r88_hw_fw_name,
    r88_boot_fw_files,
    r88_hw_fw_is_mine,
+   r88_hw_up,
+   r88_hw_down,
+   r88_hw_service,
+   r88_hw_wait,
+   r88_hw_irq,
+   r88_hw_hook,
+   r88_irq_enable,
+   r88_hw_status,
+   r88_hw_cmd,
+   r88_hw_scan,
+   r88_hw_chan_vht80,
+   r88_hw_chan_ht40,
+   r88_hw_join_prepare,
+   r88_hw_join_complete,
+   r88_hw_leave,
+   r88_hw_mgmt_tx,
+   r88_hw_key_set,
+   r88_hw_key_clear,
+   r88_hw_data_tx
+};
+
+const hw_ops_t g_r8822c_ops = {
+   r22c_hw_pci_match,
+   r88_hw_name,
+   r22c_hw_fw_name,
+   r22c_boot_fw_files,
+   r22c_hw_fw_is_mine,
    r88_hw_up,
    r88_hw_down,
    r88_hw_service,

@@ -1,20 +1,11 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * r88.h - the Realtek RTL8821CE (PCIe) back end: registers, descriptors and the interfaces between its files.
+ * r88.h - the Realtek RTL8821CE / RTL8822CE (PCIe) back end: registers, descriptors and internal interfaces.
  *
- * The RTL8821C is a different chip from the RTL8821A of the rtw/ back end: Linux drives it with rtw88, not rtlwifi.
- * This back end follows rtw88 (drivers/net/wireless/realtek/rtw88/: main.c, mac.c, pci.c, fw.c, phy.c, efuse.c, tx.c,
- * sec.c, coex.c, rtw8821c.c, rtw8821c_table.c; Copyright(c) 2018-2019 Realtek Corporation, GPL-2.0 OR BSD-3-Clause)
- * and implements the same wlan/hw.h contract as the RTL8821AE back end. The station-side ideas (scan by channel
- * sweep, CCMP header from the driver, rate ladder, receiver gain) are those of the rtw/ back end.
- *
- * Files:  r88_io.c   register helpers, RF access, firmware commands (H2C mailbox and H2C packets)
- *         r88_hal.c  device table, power sequences, firmware download (reserved page + DDMA), MAC / FIFO set-up,
- *                    eFuse, BT coexistence (WiFi only), hw_up / hw_down, status, debug commands
- *         r88_phy.c  register tables, channel switch, transmit power, IQ calibration, receiver gain
- *         r88_trx.c  PCIe buffer-descriptor rings, transmit, receive, interrupt, service path
- *         r88_sta.c  the station operations of hw.h
- *         r88_tbl.c  the register tables (tools/gen_tbl88.py)
+ * Both chips belong to Linux's rtw88 family (drivers/net/wireless/realtek/rtw88/; Copyright(c) 2018-2019 Realtek
+ * Corporation, GPL-2.0 OR BSD-3-Clause) and share the PCIe BD rings, 48B TXD / 24B RXD descriptors, WCPU-3081 DDMA
+ * firmware loader, H2C mailbox/packet engine, and Security CAM. Chip-specific PHY and register tables live in
+ * r88_phy.c / r88_tbl.c (RTL8821CE, 1x1) and r8822c_phy.c / r8822c_tbl.c (RTL8822CE, 2x2 Jaguar3).
  */
 #ifndef R88_H
 #define R88_H
@@ -27,6 +18,7 @@
 #define REG_RF_CTRL          0x001F
 #define REG_AFE_XTAL_CTRL    0x0024           /* also REG_AFE_CTRL1 (MAC clock select, bits 21:20)            */
 #define REG_AFE_PLL_CTRL     0x0028
+#define REG_ANAPARLDO_POW_MAC 0x0029
 #define REG_EFUSE_CTRL       0x0030
 #define REG_LDO_EFUSE_CTRL   0x0034
 #define REG_GPIO_MUXCFG      0x0040
@@ -66,32 +58,52 @@
 #define REG_H2C_INFO         0x0254
 #define REG_FWHW_TXQ_CTRL    0x0420
 #define REG_BCNQ_BDNY_V1     0x0424
+#define REG_LIFETIME_EN      0x0426
+#define REG_SPEC_SIFS        0x0428
+#define REG_DARFRC           0x0430
+#define REG_DARFRCH          0x0434
+#define REG_RARFRCH          0x043C
 #define REG_RRSR             0x0440
+#define REG_ARFR0            0x0444
+#define REG_ARFRH0           0x0448
+#define REG_ARFR1_V1         0x044C
+#define REG_ARFRH1_V1        0x0450
 #define REG_CCK_CHECK        0x0454
 #define REG_AMPDU_MAX_TIME_V1 0x0455
 #define REG_BCNQ1_BDNY_V1    0x0456
 #define REG_TX_HANG_CTRL     0x045E
 #define REG_INIRTS_RATE_SEL  0x0480
 #define REG_DATA_SC          0x0483
+#define REG_ARFR4            0x049C
+#define REG_ARFRH4           0x04A0
+#define REG_ARFR5            0x04A4
+#define REG_ARFRH5           0x04A8
 #define REG_QUEUE_CTRL       0x04C6
 #define REG_PROT_MODE_CTRL   0x04C8
 #define REG_BAR_MODE_CTRL    0x04CC
 #define REG_PRECNT_CTRL      0x04E5
+#define REG_DUMMY_PAGE4_V1   0x04FC
 #define REG_EDCA_VO_PARAM    0x0500
 #define REG_EDCA_VI_PARAM    0x0504
+#define REG_EDCA_BE_PARAM    0x0508
+#define REG_EDCA_BK_PARAM    0x050C
 #define REG_PIFS             0x0512
 #define REG_SIFS             0x0514
 #define REG_SLOT             0x051B
 #define REG_TX_PTCL_CTRL     0x0520
 #define REG_TXPAUSE          0x0522
+#define REG_RD_CTRL          0x0524
 #define REG_TBTT_PROHIBIT    0x0540
 #define REG_RD_NAV_NXT       0x0544
 #define REG_BCN_CTRL         0x0550
+#define REG_BCN_CTRL_CLINT0  0x0551
 #define REG_BCN_INTERVAL     0x0554
 #define REG_DRVERLYINT       0x0558
 #define REG_BCNDMATIM        0x0559
 #define REG_USTIME_TSF       0x055C
+#define REG_BCN_MAX_ERR      0x055D
 #define REG_RXTSF_OFFSET_CCK 0x055E
+#define REG_MISC_CTRL        0x0577
 #define REG_TIMER0_SRC_SEL   0x05B4
 #define REG_TCR              0x0604
 #define REG_RCR              0x0608
@@ -99,25 +111,34 @@
 #define REG_RX_DRVINFO_SZ    0x060F
 #define REG_MACID            0x0610
 #define REG_BSSID            0x0618
+#define REG_MAR              0x0620
 #define REG_USTIME_EDCA      0x0638
 #define REG_ACKTO_CCK        0x0639
+#define REG_RESP_SIFS_CCK    0x063C
+#define REG_RESP_SIFS_OFDM   0x063E
+#define REG_ACKTO            0x0640
+#define REG_EIFS             0x0642
+#define REG_NAV_CTRL         0x0650
 #define REG_WMAC_TRXPTCL_CTL 0x0668
 #define REG_WMAC_TRXPTCL_CTL_H 0x066C
 #define REG_CAMCMD           0x0670
 #define REG_CAMWRITE         0x0674
 #define REG_SECCFG           0x0680
 #define REG_RXFLTMAP0        0x06A0
+#define REG_RXFLTMAP1        0x06A2
 #define REG_RXFLTMAP2        0x06A4
 #define REG_AID              0x06A8
 #define REG_BT_COEX_TABLE0   0x06C0
 #define REG_BT_COEX_TABLE1   0x06C4
 #define REG_BT_COEX_BRK      0x06C8
 #define REG_BT_COEX_TABLE_H  0x06CC
+#define REG_BBPSF_CTRL       0x06DC
 #define REG_SND_PTCL_CTRL    0x0718
 #define REG_BT_COEX_V2       0x0762
 #define REG_BT_STAT_CTRL     0x0778
 #define REG_BT_TDMA_TIME     0x0790
 #define REG_WMAC_OPTION_FUNCTION 0x07D0
+#define REG_ANAPARSW_MAC_0   0x1010
 #define REG_CPU_DMEM_CON     0x1080
 #define REG_FW_DBG7          0x10FC
 #define REG_CR_EXT           0x1100
@@ -131,12 +152,16 @@
 #define REG_H2CQ_CSR         0x1330
 #define REG_FAST_EDCA_VOVI   0x1448
 #define REG_FAST_EDCA_BEBK   0x144C
+#define REG_RXPSF_CTRL       0x1610
+#define REG_RXPSF_TYPE_CTRL  0x1614
+#define REG_GENERAL_OPTION   0x1664
 #define REG_LTECOEX_CTRL     0x1700
 #define REG_LTECOEX_WDATA    0x1704
 #define REG_LTECOEX_RDATA    0x1708
 
 /* PCIe (rtw88 pci.h) */
 #define RTK_PCI_CTRL         0x0300
+#define REG_INT_MIG          0x0304
 #define TXBD_DESA_BCNQ       0x0308
 #define TXBD_DESA_MGMTQ      0x0310
 #define TXBD_DESA_VOQ        0x0318
@@ -162,8 +187,12 @@
 #define RXBD_IDX_MPDUQ       0x03B4
 #define TXBD_IDX_HI0Q        0x03B8
 #define RPWM_ADDR            0x03D9
+#define REG_DBI_WDATA_V1     0x03E8
+#define REG_DBI_RDATA_V1     0x03EC
+#define REG_DBI_FLAG_V1      0x03F0
 #define REG_MDIO_V1          0x03F4
 #define REG_PCIE_MIX_CFG     0x03F8
+#define REG_HCI_MIX_CFG      0x03FC
 #define TXBD_DESA_H2CQ       0x1320
 #define TXBD_NUM_H2CQ        0x1328
 #define TXBD_IDX_H2CQ        0x132C
@@ -212,9 +241,13 @@ void   w32_clr(USHORT a, ULONG b);
 void   w32_mask(USHORT a, ULONG mask, ULONG data);   /* data into the bits of mask (read-modify-write)            */
 ULONG  r32_mask(USHORT a, ULONG mask);
 void   w8_mask(USHORT a, UCHAR mask, UCHAR data);
-int    r88_hw_ready(USHORT a, ULONG mask, ULONG target);  /* check_hw_ready: 1 = the bits reached target (10 ms)       */
-ULONG  r88_rf_read(UCHAR reg);                           /* path A, direct (0x2800 + 4 * reg), 20 bits                */
-void   r88_rf_write(UCHAR reg, ULONG data);              /* path A through SIPI (0xC90)                               */
+int    r88_hw_ready(USHORT a, ULONG mask, ULONG target);  /* check_hw_ready (unshifted): 1 = bits reached target       */
+int    r88_hw_ready_mask(USHORT a, ULONG mask, ULONG target); /* check_hw_ready (shifted): r32_mask(a, mask) == target */
+ULONG  r88_rf_read_p(UCHAR path, UCHAR reg);              /* RF path 0/1 direct read, 20 bits                          */
+void   r88_rf_write_p(UCHAR path, UCHAR reg, ULONG data); /* RF path 0/1 write (SIPI on 8821C, mix on 8822C)           */
+void   r88_rf_mask_p(UCHAR path, UCHAR reg, ULONG mask, ULONG data);
+ULONG  r88_rf_read(UCHAR reg);                           /* path A, direct, 20 bits                                   */
+void   r88_rf_write(UCHAR reg, ULONG data);              /* path A                                                    */
 void   r88_rf_mask(UCHAR reg, ULONG mask, ULONG data);
 int    h2c_cmd(ULONG w0, ULONG w1);                  /* H2C mailbox command; 0 = written                          */
 int    h2c_pkt(UCHAR sub_id, UCHAR FAR *body, USHORT blen);   /* H2C packet (32 bytes) on the H2C ring          */
@@ -224,13 +257,17 @@ extern UCHAR  g88_h2c_box;
 extern USHORT g88_h2c_seq, g88_h2c_busy;
 
 /* ---- r88_hal.c -------------------------------------------------------------------------------------------- */
+extern UCHAR  g88_is_8822c;
 extern USHORT g88_step, g88_pwr_fail, g88_fw_err;
 extern USHORT g88_fw_ver, g88_fw_sub, g88_fw_h2cfmt;
 extern ULONG  g88_fw_dbg7, g88_mcufw;
-extern UCHAR  g88_cut, g88_rfe, g88_pkg1, g88_rfe_btg, g88_xtal, g88_swing2g, g88_swing5g, g88_thermal, g88_boardopt, g88_btset;
-extern UCHAR  g88_ef[512];
+extern UCHAR  g88_cut, g88_rfe, g88_pkg1, g88_rfe_btg, g88_xtal, g88_swing2g, g88_swing5g;
+extern UCHAR  g88_thermal, g88_thermal_b, g88_boardopt, g88_btset;
+extern UCHAR  g88_cck_gi_l_bnd, g88_cck_gi_u_bnd;
+extern UCHAR  g88_ef[768];
 extern USHORT g88_ef_ok;
 extern USHORT g88_rsvd_boundary;
+int    r88_ef_phys(USHORT addr, UCHAR *out);
 
 /* ---- r88_phy.c -------------------------------------------------------------------------------------------- */
 typedef struct { USHORT a; UCHAR v; } r88_mac_t;
@@ -249,10 +286,32 @@ extern const r88_tblset_t g88_tbls[];
 USHORT r88_tbl_variant(UCHAR rfe, UCHAR pkg1);
 extern USHORT g88_tblvar;
 
-void   r88_phy_set_param(void);                 /* BB / RF on, tables, crystal (rtw8821c_phy_set_param)       */
+typedef struct {
+   const r88_rf_t *pa; USHORT npa;
+   const r88_rf_t *pb; USHORT npb;
+} r22c_rfpatch_t;
+extern const r88_bb_t      g22c_bb_tbl[];
+extern const USHORT        g22c_bb_n;
+extern const r88_bb_t      g22c_agc_tbl[];
+extern const USHORT        g22c_agc_n;
+extern const r88_bb_t      g22c_rfk_tbl[];
+extern const USHORT        g22c_rfk_n;
+extern const r88_rf_t      g22c_rfa_base[];
+extern const USHORT        g22c_rfa_n;
+extern const r88_rf_t      g22c_rfb_base[];
+extern const USHORT        g22c_rfb_n;
+extern const r22c_rfpatch_t g22c_rf_patches[];
+USHORT r22c_rf_variant(UCHAR rfe, UCHAR cut);
+
+void   r88_phy_set_param(void);                 /* BB / RF on, tables, crystal (8821C or 8822C)               */
+void   r88_set_channel_mac(UCHAR ch, UCHAR bw, UCHAR idx);
 void   r88_set_chan_bw(UCHAR ch, UCHAR bw, UCHAR idx);   /* centre channel, 0/1/2 = 20/40/80 MHz, primary place */
-void   r88_set_channel(UCHAR ch);               /* 20 MHz (rtw8821c_set_channel + rtw_phy_set_tx_power_level) */
-void   r88_iqk(void);                           /* firmware IQK (H2C packet), waits for RF 0x08 = 0xABCDE     */
+void   r88_set_channel(UCHAR ch);               /* 20 MHz                                                     */
+void   r88_iqk(void);                           /* firmware IQK (H2C packet)                                  */
+void   r22c_phy_set_param(void);
+void   r22c_set_chan_bw(UCHAR ch, UCHAR bw, UCHAR idx);
+void   r22c_iqk(void);
+void   r22c_dig_set(UCHAR v);
 extern UCHAR  g88_channel, g88_band, g88_iqk_mode, g88_bw;
 extern USHORT g88_iqk_n, g88_iqk_ok, g88_iqk_ms;
 extern UCHAR  g88_txp_cck, g88_txp_ofdm, g88_txp_ht;

@@ -94,37 +94,69 @@ int r88_hw_ready(USHORT a, ULONG mask, ULONG target)
    return 0;
 }
 
-/* ---- RF path A (rf_base_addr 0x2800, rf_sipi_addr 0xC90) ----------------------------------------------------- */
-ULONG r88_rf_read(UCHAR reg)
+int r88_hw_ready_mask(USHORT a, ULONG mask, ULONG target)
 {
-   return rtw_r32((USHORT)(0x2800 + ((USHORT)reg << 2))) & 0x000FFFFFUL;
+   USHORT n;
+
+   for (n = 0; n < 1000; n++) {
+      if (r32_mask(a, mask) == target)
+         return 1;
+      dd_udelay(10);
+   }
+   return 0;
 }
 
-void r88_rf_write(UCHAR reg, ULONG data)
+/* ---- RF access: 8821C (base 0x2800, SIPI 0xC90); 8822C (base 0x3C00/0x4C00, SIPI 0x1808/0x4108, mix mode) --- */
+ULONG r88_rf_read_p(UCHAR path, UCHAR reg)
 {
-   U32 x;
+   USHORT base = (USHORT)(g88_is_8822c ? (path ? 0x4C00 : 0x3C00) : 0x2800);
 
+   return rtw_r32((USHORT)(base + ((USHORT)reg << 2))) & 0x000FFFFFUL;
+}
+
+void r88_rf_write_p(UCHAR path, UCHAR reg, ULONG data)
+{
+   U32    x;
+   USHORT sipi;
+
+   if (g88_is_8822c && reg != 0) {
+      USHORT base = (USHORT)(path ? 0x4C00 : 0x3C00);
+      w32_mask((USHORT)(base + ((USHORT)reg << 2)), 0x000FFFFFUL, data);
+      dd_udelay(1);
+      return;
+   }
    x.l = data;
    x.w[1] = (USHORT)((x.w[1] & 0x000F) | ((USHORT)reg << 4));
-   rtw_w32(0x0C90, x.l & 0x0FFFFFFFUL);
+   sipi = (USHORT)(g88_is_8822c ? (path ? 0x4108 : 0x1808) : 0x0C90);
+   rtw_w32(sipi, x.l & 0x0FFFFFFFUL);
    dd_udelay(13);
 }
 
-void r88_rf_mask(UCHAR reg, ULONG mask, ULONG data)
+void r88_rf_mask_p(UCHAR path, UCHAR reg, ULONG mask, ULONG data)
 {
-   ULONG m = mask, v;
+   ULONG m = mask & 0x000FFFFFUL, v;
 
-   if (mask == 0x000FFFFFUL) {
-      r88_rf_write(reg, data);
+   if (g88_is_8822c && reg != 0) {
+      USHORT base = (USHORT)(path ? 0x4C00 : 0x3C00);
+      w32_mask((USHORT)(base + ((USHORT)reg << 2)), m, data);
+      dd_udelay(1);
+      return;
+   }
+   if (m == 0x000FFFFFUL) {
+      r88_rf_write_p(path, reg, data);
       return;
    }
    while (m && !(m & 1UL)) {
       m = r88_shr1(m);
       data = r88_shl1(data);
    }
-   v = r88_rf_read(reg);
-   r88_rf_write(reg, (v & ~mask) | (data & mask));
+   v = r88_rf_read_p(path, reg);
+   r88_rf_write_p(path, reg, (v & ~(mask & 0x000FFFFFUL)) | (data & mask & 0x000FFFFFUL));
 }
+
+ULONG r88_rf_read(UCHAR reg)                 { return r88_rf_read_p(0, reg); }
+void  r88_rf_write(UCHAR reg, ULONG data)    { r88_rf_write_p(0, reg, data); }
+void  r88_rf_mask(UCHAR reg, ULONG mask, ULONG data) { r88_rf_mask_p(0, reg, mask, data); }
 
 /* ---- LTE-coex indirect registers (util.c ltecoex_read_reg / ltecoex_reg_write) ------------------------------- */
 #define LTECOEX_READY  0x20000000UL

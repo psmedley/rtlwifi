@@ -2,8 +2,8 @@
 
 ## 0.1.0 (2026-12-08)
 
-Driver renamed from `RTL8821.OS2` (`RTL8821_NIF`) to **`RTLWIFI.OS2`** (`RTLWIFI_NIF`), unifying four Realtek PCIe
-WiFi back ends behind `src/rtl_mux.c`:
+Driver renamed from `RTL8821.OS2` (`RTL8821_NIF`) to **`RTLWIFI.OS2`** (`RTLWIFI_NIF`), unifying five Realtek PCIe
+WiFi chipsets behind `src/rtl_mux.c`:
 
 * **RTL8723AE** (`10EC:8723`, `src/r8723/`, `RTL8723A.FW` / `RTL8723B.FW`): 2.4 GHz 1x1 802.11b/g/n back end ported
   from Linux `rtlwifi`, with A/B-cut probing, 8051 firmware download, host IQK/LCK, eFuse MAC, OWN-bit DMA rings,
@@ -13,6 +13,13 @@ WiFi back ends behind `src/rtl_mux.c`:
   Linux `rtw89` (associating as 802.11ac/n up to 80 MHz), streaming PHY/RF tables directly from the `rtw8852a_fw-1.bin`
   multi-FW container, CH12 WCPU download, DLE/HFC/DMAC/CMAC init, WiFi-only BT coex, H2C CAM/CMAC tables, hardware CCMP,
   and PPDU RSSI. **Not tested on hardware yet.**
+* **RTL8822CE** (`10EC:C822`, `10EC:C82F`, `src/rtw88/`, `RTL8822CE.FW`): dual-band 2x2 802.11ac (up to 80 MHz)
+  support added to the `rtw88` back end (`g_r8822c_ops`, `r8822c_phy.c`, `r8822c_tbl.c`, `tools/gen_tbl8822c.py`),
+  sharing PCIe BD rings, WCPU-3081 DDMA firmware loader, H2C mailbox/packets, and CAM keys with RTL8821CE, and adding
+  8822C power sequences, DBI/cut-D PCIe config, 768B eFuse (MAC at `0x120`, physical eFuse trims), 2048-page FIFO / MAC
+  init, Jaguar3 BB/AGC/RFK/RF-B/RF-A tables (5 RFE/cut variants), DACK, X2 check, thermal/power/PA-bias trims, 2x2
+  channel switch & TX power, firmware IQK, 2x2 DIG, WiFi-only coex, and Jaguar3 RX PHY status RSSI. **Not tested on
+  hardware yet.**
 * Existing **RTL8821AE** (`src/rtw/`, untested) and **RTL8821CE** (`src/rtw88/`, hardware tested) back ends unchanged.
 * **Boot-time firmware loading & automatic MAC discovery (`/F3` default)**: reads the chip-specific firmware from
   `\IBMCOM\MACS\` at `CMD_INIT` into Ring-0 `KernVMAlloc` blocks and brings up the hardware (including MSI via

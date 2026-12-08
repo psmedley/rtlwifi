@@ -61,10 +61,15 @@ static void load_tables(void)                    /* rtw_phy_load_tables */
    }
 }
 
-/* rtw8821c_phy_set_param */
+/* rtw8821c_phy_set_param (dispatches to r22c_phy_set_param on RTL8822CE) */
 void r88_phy_set_param(void)
 {
    UCHAR v, cap;
+
+   if (g88_is_8822c) {
+      r22c_phy_set_param();
+      return;
+   }
 
    v = (UCHAR)(rtw_r8(REG_SYS_FUNC_EN) | 0x40);              /* FEN_PCIEA                                      */
    rtw_w8(REG_SYS_FUNC_EN, v);
@@ -182,7 +187,7 @@ static void set_channel_bb_swing(UCHAR ch)                   /* rtw8821c_get_bb_
    w32_mask(0x0C1C, 0xFFE00000UL, (ULONG)s2s[sw / 3]);
 }
 
-static void set_channel_mac(UCHAR ch, UCHAR bw, UCHAR idx)   /* rtw_set_channel_mac                            */
+void r88_set_channel_mac(UCHAR ch, UCHAR bw, UCHAR idx)   /* rtw_set_channel_mac                            */
 {
    UCHAR sc40 = 0;
 
@@ -328,11 +333,15 @@ void r88_set_chan_bw(UCHAR ch, UCHAR bw, UCHAR idx)
 {
    UCHAR band = (UCHAR)(ch > 14);
 
+   if (g88_is_8822c) {
+      r22c_set_chan_bw(ch, bw, idx);
+      return;
+   }
    if (band != g88_band)                           /* response (ACK) rates: OFDM only on 5 GHz, as rtw88 does       */
       rtw_w32(REG_RRSR, band ? 0x00000150UL : g_rrsr24);
    set_channel_bb(ch, bw, idx);
    set_channel_bb_swing(ch);
-   set_channel_mac(ch, bw, idx);
+   r88_set_channel_mac(ch, bw, idx);
    set_channel_rf(ch, bw);
    set_channel_rxdfir(bw);
    txpower(ch);
@@ -355,6 +364,10 @@ void r88_iqk(void)
    ULONG  t0;
    USHORT n;
 
+   if (g88_is_8822c) {
+      r22c_iqk();
+      return;
+   }
    if (!g88_iqk_mode)
       return;
    body[0] = 0;
@@ -381,6 +394,10 @@ static ULONG g_dig_next;
 
 void r88_dig_set(UCHAR v)
 {
+   if (g88_is_8822c) {
+      r22c_dig_set(v);
+      return;
+   }
    if (v == g88_igi)
       return;
    w32_mask(0x0C50, 0x0000007FUL, v);

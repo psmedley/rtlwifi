@@ -4,10 +4,11 @@
  * into a single RTLWIFI.OS2 driver binary.
  *
  * At INIT, pci_find() probes each PCI function through hw_pci_match():
- *   - 10EC:8821        -> g_rtw_ops   (RTL8821AE, rtlwifi back end, src/rtw/)
- *   - 10EC:C821 / B821 -> g_r88_ops   (RTL8821CE, rtw88 back end,   src/rtw88/)
- *   - 10EC:8723        -> g_r8723_ops (RTL8723AE, rtlwifi back end, src/r8723/)
- *   - 10EC:8852 / A85A -> g_r89_ops   (RTL8852AE, rtw89 back end,   src/rtw89/)
+ *   - 10EC:8821        -> g_rtw_ops    (RTL8821AE, rtlwifi back end, src/rtw/)
+ *   - 10EC:C821 / B821 -> g_r88_ops    (RTL8821CE, rtw88 back end,   src/rtw88/)
+ *   - 10EC:C822 / C82F -> g_r8822c_ops (RTL8822CE, rtw88 back end,   src/rtw88/)
+ *   - 10EC:8723        -> g_r8723_ops  (RTL8723AE, rtlwifi back end, src/r8723/)
+ *   - 10EC:8852 / A85A -> g_r89_ops    (RTL8852AE, rtw89 back end,   src/rtw89/)
  * All subsequent hw_* calls forward directly to the selected operations table.
  */
 #include "drv.h"
@@ -19,6 +20,7 @@ UCHAR  g_hw_nss = 1;
 static const hw_ops_t *const g_backends[] = {
    &g_rtw_ops,
    &g_r88_ops,
+   &g_r8822c_ops,
    &g_r8723_ops,
    &g_r89_ops,
 };
@@ -50,7 +52,7 @@ char *hw_name(void)
 
 char *hw_fw_name(void)
 {
-   return g_hw ? g_hw->fw_name() : "RTL8723B.FW / RTL8821AE.FW / RTL8821CE.FW / RTL8852AE.FW";
+   return g_hw ? g_hw->fw_name() : "RTL8723B.FW / RTL8821AE.FW / RTL8821CE.FW / RTL8822CE.FW / RTL8852AE.FW";
 }
 
 USHORT hw_boot_fw_files(const char **f1, const char **f2)

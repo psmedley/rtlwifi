@@ -10,7 +10,7 @@ export INCLUDE=
 make -C src
 ```
 
-The output is a single unified mixed 16/32-bit LX `PHYSDEVICE` driver: `src/RTLWIFI.OS2` (with its link map `src/RTLWIFI.map`), containing all four Realtek PCIe back ends: RTL8723AE (`src/r8723/`), RTL8821AE (`src/rtw/`), RTL8821CE (`src/rtw88/`), and RTL8852AE (`src/rtw89/`). Objects go to `src/obj/`. `make -C src clean` removes `obj/` and the outputs.
+The output is a single unified mixed 16/32-bit LX `PHYSDEVICE` driver: `src/RTLWIFI.OS2` (with its link map `src/RTLWIFI.map`), containing all five Realtek PCIe chipsets across four back ends: RTL8723AE (`src/r8723/`), RTL8821AE (`src/rtw/`), RTL8821CE & RTL8822CE (`src/rtw88/`), and RTL8852AE (`src/rtw89/`). Objects go to `src/obj/`. `make -C src clean` removes `obj/` and the outputs.
 
 ## OS/2 / ArcaOS
 
@@ -24,8 +24,8 @@ Open Watcom `binp` on the `PATH`, `WATCOM` set, `INCLUDE` empty; in `src` run `b
 * **4-object LX layout** (modeled on `uniaud32`, MultiMac, and `psmedley/iwlwifi` `exp/mixed-16-32`):
   * Object 1 (`DATA16`, 16-bit shared): `RTWHLP$` -> `WRND32$` device headers at offset 0, NDIS 2.0.1 tables, INIT buffers (~3.3 KB).
   * Object 2 (`CODE16`, 16-bit): strategy/INIT/IRQ/context-hook/NDIS 16-bit stubs and `DevHlp` trampoline (~1.3 KB).
-  * Object 3 (`CGROUP`, 32-bit flat `CODE32`): permanently locked with `KernVMLock` during INIT (~115 KB for all four back ends).
-  * Object 4 (`DGROUP`, 32-bit flat `DATA`/`CONST`/`BSS`): permanently locked with `KernVMLock` during INIT (~105 KB including the 8723AE / 8821AE / 8821CE register tables, 16 KB status buffer, and 9 KB ioctl bounce buffer; RTL8852AE streams its PHY/RF tables out of `RTL8852AE.FW` instead of embedding them in `DGROUP`).
+  * Object 3 (`CGROUP`, 32-bit flat `CODE32`): permanently locked with `KernVMLock` during INIT (~127 KB for all five chipsets).
+  * Object 4 (`DGROUP`, 32-bit flat `DATA`/`CONST`/`BSS`): permanently locked with `KernVMLock` during INIT (~145 KB including the 8723AE / 8821AE / 8821CE / 8822CE register tables, 16 KB status buffer, and 9 KB ioctl bounce buffer; RTL8852AE streams its PHY/RF tables out of `RTL8852AE.FW` instead of embedding them in `DGROUP`).
 * `startup16.obj` MUST be linked first (`RTWHLP$` header at `DATA16:0000`), `end16.obj` MUST be linked last (resident-end and `KernVMLock` end markers).
 * No C runtime (`-zl`, `nodefaultlibs`). All KEE32 ordinals and Ring-3 INIT `DOSCALLS` ordinals are imported directly in `src/rtlwifi.lnk`.
 * In 32-bit flat mode `FAR` expands to empty; 16:16 selector:offset pointers inside OS/2 request packets and NDIS wire structures are typed explicitly as `FARPTR16` (`ULONG`).
@@ -42,6 +42,12 @@ RTL8821CE: `src/rtw88/r88_tbl.c` is written by `tools/gen_tbl88.py` from Linux r
 
 ```sh
 python3 tools/gen_tbl88.py <linux>/drivers/net/wireless/realtek/rtw88/rtw8821c_table.c src/rtw88/r88_tbl.c
+```
+
+RTL8822CE: `src/rtw88/r8822c_tbl.c` is written by `tools/gen_tbl8822c.py` from Linux rtw88's `rtw8822c_table.c`:
+
+```sh
+python3 tools/gen_tbl8822c.py <linux>/drivers/net/wireless/realtek/rtw88/rtw8822c_table.c src/rtw88/r8822c_tbl.c
 ```
 
 RTL8821AE: `src/rtw/rtw_tbl.c` is written by `tools/gen_tbl.py` from the Realtek vendor tables (`hal/phydm/rtl8821a/halhwimg8821a_mac.c`, `_bb.c`, `_rf.c` of morrownr/8821au-20210708), evaluated for a PCIe interface:

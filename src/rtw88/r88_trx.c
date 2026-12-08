@@ -325,7 +325,23 @@ static short rx_rssi(UCHAR FAR *ph)
 {
    short p;
 
-   if ((ph[0] & 0x0F) == 0) {
+   if (g88_is_8822c) {
+      if ((ph[0] & 0x0F) == 0) {
+         UCHAR ga = (UCHAR)(ph[2] & 0x3F);
+
+         p = (short)ph[1];
+         if (ga < g88_cck_gi_l_bnd)
+            p = (short)(p + ((short)(g88_cck_gi_l_bnd - ga) << 1));
+         else if (ga > g88_cck_gi_u_bnd)
+            p = (short)(p - ((short)(ga - g88_cck_gi_u_bnd) << 1));
+         p = (short)(p - 110);
+      } else {
+         short pa = (short)((short)ph[1] - 110);
+         short pb = (short)((short)ph[2] - 110);
+
+         p = pa > pb ? pa : pb;
+      }
+   } else if ((ph[0] & 0x0F) == 0) {
       UCHAR vga = (UCHAR)(ph[13] & 0x1F);
       UCHAR lna = (UCHAR)(((ph[13] >> 5) & 0x07) | ((ph[14] & 0x80) ? 0x08 : 0));
 
@@ -376,8 +392,9 @@ static void rx_service(void)
             if ((d[3] & 0x04) && drv && ((d + RXD88 + sh)[0] & 0x0F) != 0) {     /* PHY status page 1: bandwidth (query_phy_status_page1) */
                UCHAR FAR *ph = d + RXD88 + sh;
                UCHAR rxsc = (UCHAR)((r > 3 && r < 12) ? (ph[5] & 0x0F) : (ph[5] >> 4));
+               UCHAR bw0 = (UCHAR)(g88_is_8822c ? (g88_bw & 3) : ((ph[15] >> 4) & 3));
 
-               g88_rx_bw[rxsc >= 13 ? 2 : (rxsc >= 9 ? 1 : (rxsc >= 1 ? 0 : (UCHAR)((ph[15] >> 4) & 3)))]++;
+               g88_rx_bw[rxsc >= 13 ? 2 : (rxsc >= 9 ? 1 : (rxsc >= 1 ? 0 : bw0))]++;
             }
             if (pl > g88_rx_max)
                g88_rx_max = pl;

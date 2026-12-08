@@ -8,7 +8,7 @@
 #include "os2dd.h"
 
 #define DRV_NAME        "RTLWIFI"
-#define DRV_CHIP        "Realtek PCIe WiFi (RTL8723AE / RTL8821AE / RTL8821CE / RTL8852AE)"
+#define DRV_CHIP        "Realtek PCIe WiFi (RTL8723AE / RTL8821AE / RTL8821CE / RTL8822CE / RTL8852AE)"
 #define DRV_VERSION     "0.1.0"
 #define DRV_BUILD       "mixed16/32"
 #define DRV_NIF         "RTLWIFI_NIF"

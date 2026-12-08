@@ -7,6 +7,7 @@
 #   RTLWIFI.OS2   Unified Realtek PCIe WiFi driver:
 #                 RTL8821AE (PCI 10EC:8821,       back end rtw/)
 #                 RTL8821CE (PCI 10EC:C821/B821,  back end rtw88/)
+#                 RTL8822CE (PCI 10EC:C822/C82F,  back end rtw88/)
 #                 RTL8723AE (PCI 10EC:8723,       back end r8723/)
 #                 RTL8852AE (PCI 10EC:8852/A85A,  back end rtw89/)
 #                 dispatched at run time through rtl_mux.c.
@@ -18,7 +19,7 @@ OS2C   = strat pci mem ndis genmac dbg
 WLANC  = sta
 MUXC   = rtl_mux
 RTWC   = rtw_io rtw_hal rtw_phy rtw_trx rtw_sta rtw_tbl
-R88C   = r88_io r88_hal r88_phy r88_trx r88_sta r88_tbl
+R88C   = r88_io r88_hal r88_phy r88_trx r88_sta r88_tbl r8822c_phy r8822c_tbl
 R8723C = r8723_io r8723_hal r8723_phy r8723_trx r8723_sta r8723_tbl
 R89C   = r89_io r89_fw r89_trx r89_phy r89_hal r89_sta
 HDRS   = os2/kee.h os2/drv.h os2/os2dd.h os2/ndis.h wlan/hw.h wlan/wlan.h

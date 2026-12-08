@@ -7,12 +7,14 @@ rem   RTL8723AE (PCI 10EC:8723, A-cut):   RTL8723A.FW  (rtlwifi/rtl8723fw.bin, 1
 rem   RTL8723AE (PCI 10EC:8723, B-cut):   RTL8723B.FW  (rtlwifi/rtl8723fw_B.bin, 23 KB)
 rem   RTL8821AE (PCI 10EC:8821):          RTL8821AE.FW (rtlwifi/rtl8821aefw_29.bin, 28 KB)
 rem   RTL8821CE (PCI 10EC:C821 / B821):   RTL8821CE.FW (rtw88/rtw8821c_fw.bin, 136 KB)
+rem   RTL8822CE (PCI 10EC:C822 / C82F):   RTL8822CE.FW (rtw88/rtw8822c_fw.bin, 198 KB)
 rem   RTL8852AE (PCI 10EC:8852 / A85A):   RTL8852AE.FW (rtw89/rtw8852a_fw-1.bin, 1.9 MB)
 rem Leftover lines are harmless if the adapter is already running (the driver ignores them).
 if exist C:\IBMCOM\MACS\RTL8723A.FW  copy /b C:\IBMCOM\MACS\RTL8723A.FW  \DEV\WRND32$ > nul
 if exist C:\IBMCOM\MACS\RTL8723B.FW  copy /b C:\IBMCOM\MACS\RTL8723B.FW  \DEV\WRND32$ > nul
 if exist C:\IBMCOM\MACS\RTL8821AE.FW copy /b C:\IBMCOM\MACS\RTL8821AE.FW \DEV\WRND32$ > nul
 if exist C:\IBMCOM\MACS\RTL8821CE.FW copy /b C:\IBMCOM\MACS\RTL8821CE.FW \DEV\WRND32$ > nul
+if exist C:\IBMCOM\MACS\RTL8822CE.FW copy /b C:\IBMCOM\MACS\RTL8822CE.FW \DEV\WRND32$ > nul
 if exist C:\IBMCOM\MACS\RTL8852AE.FW copy /b C:\IBMCOM\MACS\RTL8852AE.FW \DEV\WRND32$ > nul
 rem The adapter starts as soon as its firmware is in (a second or two), so the driver knows its
 rem real MAC before the protocol stack binds. Keep these lines BEFORE anything that runs NETBIND /

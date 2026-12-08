@@ -295,7 +295,7 @@ int r88_hw_join_complete(void)
    rtw_w16(REG_BCN_INTERVAL, g_jbcn);
    rtw_w32(REG_RCR, R88_RCR_LINKED);
    media_status(1);
-   g_jnss = 1;
+   g_jnss = (UCHAR)((g88_is_8822c && g_maxnss >= 2) ? 2 : 1);
    if (g_j80) {                                 /* the width of the AP's channel (rtw_update_channel / rtw_set_channel) */
       int d = (int)g88_curch - (int)g_jcf0;
 

@@ -21,7 +21,7 @@
    ; or to override the factory MAC (RTWMAC.CMD can still populate this line).
    ; NETADDRESS = "000000000000"
 
-   ; Optional: which band to join on (dual-band adapters: RTL8821AE, RTL8821CE, RTL8852AE).
+   ; Optional: which band to join on (dual-band adapters: RTL8821AE, RTL8821CE, RTL8822CE, RTL8852AE).
    ; AUTO (default) takes the strongest access point of the wanted SSID, prefers 5 GHz when signal is good
    ; (-65 dBm or better), and falls back to 2.4 GHz if a join on 5 GHz fails. 5 = 5 GHz only, 2.4 = 2.4 GHz only.
    ; BAND = 5
@@ -32,7 +32,7 @@
    ; Optional: receive aggregation (A-MPDU), 0 or 1 (default 1). Set 0 to compare, or if downloads stall.
    ; AMPDU = 0
 
-   ; Widest channel to join on RTL8821CE and RTL8852AE: 20, 40 or 80 (MHz), default 80
+   ; Widest channel to join on RTL8821CE, RTL8822CE, and RTL8852AE: 20, 40 or 80 (MHz), default 80
    ; (RTL8723AE and RTL8821AE always run 20 MHz). Set 20 if a link with a 40 / 80 MHz AP is unstable.
    ; MAXWIDTH = 20
 
