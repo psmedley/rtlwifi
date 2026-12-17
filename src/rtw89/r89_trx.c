@@ -72,7 +72,8 @@ static r89_rx_ring_t g89_rxq;
 static r89_rx_ring_t g89_rpq;
 static int           g89_rings_alloc = 0;
 
-static USHORT g89_svc_lock = 0, g89_svc_again = 0, g89_irq_masked = 1;
+static USHORT g89_svc_lock = 0, g89_svc_again = 0, g89_irq_masked = 1, g89_irq_en = 0;
+static USHORT g89_rpq_lock = 0;
 
 USHORT g89_trx_on    = 0;
 ULONG  g89_rx_ok     = 0, g89_rx_crc = 0, g89_rx_ppdu = 0, g89_rx_c2h = 0;
@@ -80,9 +81,8 @@ ULONG  g89_tx_ok     = 0, g89_tx_err = 0, g89_tx_rpq  = 0, g89_irq_cnt = 0;
 ULONG  g89_svc_runs  = 0, g89_hisr_last = 0;
 int    g89_last_rssi = -60;
 
-static const ULONG g89_himr00 = B_AX_RXDMA_INT_EN | B_AX_RXP1DMA_INT_EN
-                              | B_AX_RPQDMA_INT_EN | B_AX_RDU_INT_EN
-                              | B_AX_RPQBD_FULL_INT | B_AX_HS0ISR_IND_INT;
+static const ULONG g89_himr00 = B_AX_RXDMA_INT_EN | B_AX_RPQDMA_INT_EN
+                              | B_AX_RDU_INT_EN   | B_AX_RPQBD_FULL_INT;
 
 static void r89_put16_p(UCHAR *p, USHORT v)
 {
@@ -255,9 +255,6 @@ int r89_pci_mac_pre_init(void)
     r89_w32(R_AX_LBC_WATCHDOG, lbc);
 
     r89_w32_set(R_AX_PCIE_DBG_CTRL, B_AX_ASFF_FULL_NO_STK | B_AX_EN_STUCK_DBG);
-    r89_w32_mask(R_AX_PCIE_EXP_CTRL,
-                 B_AX_EN_STUCK_DBG | B_AX_ASFF_FULL_NO_STK,
-                 B_AX_EN_STUCK_DBG);
     r89_w32_set(R_AX_PCIE_EXP_CTRL, B_AX_EN_CHKDSC_NO_RX);
     r89_w32_set(R_AX_PCIE_INIT_CFG1, B_AX_PCIE_TXRST_KEEP | B_AX_PCIE_RXRST_KEEP);
 
@@ -315,17 +312,19 @@ void r89_pci_deinit(void)
 
 void r89_pci_enable_intr(void)
 {
-    g89_irq_masked = 0;
     r89_w32(R_AX_HISR0, 0xFFFFFFFFUL);
     r89_w32(R_AX_PCIE_HISR00, 0xFFFFFFFFUL);
     r89_w32(R_AX_PCIE_HISR10, 0xFFFFFFFFUL);
-    r89_w32(R_AX_HIMR0, B_AX_HALT_C2H_INT_EN);
+    g89_irq_masked = 0;
+    g89_irq_en = 1;
+    r89_w32(R_AX_HIMR0, 0UL);
+    r89_w32(R_AX_PCIE_HIMR10, 0UL);
     r89_w32(R_AX_PCIE_HIMR00, g89_himr00);
-    r89_w32(R_AX_PCIE_HIMR10, B_AX_HC10ISR_IND_INT);
 }
 
 void r89_pci_disable_intr(void)
 {
+    g89_irq_en = 0;
     g89_irq_masked = 1;
     r89_w32(R_AX_HIMR0, 0UL);
     r89_w32(R_AX_PCIE_HIMR00, 0UL);
@@ -338,7 +337,13 @@ void r89_reclaim_fwcmd(void)
 {
     r89_tx_ring_t *r = &g89_tx[R89_TXCH_CH12];
     ULONG idx = r89_r32(g89_txch_hw[R89_TXCH_CH12].idx_reg);
-    USHORT hw_rp = (USHORT)((idx >> 16) & 0x0FFFU);
+    USHORT hw_rp;
+
+    if (idx == 0xFFFFFFFFUL)
+        return;
+    hw_rp = (USHORT)((idx >> 16) & 0x0FFFU);
+    if (hw_rp >= r->len)
+        return;
     while (r->rp != hw_rp) {
         r->busy[r->rp] = 0;
         r->rp = (USHORT)((r->rp + 1U) % r->len);
@@ -402,15 +407,34 @@ static void r89_reclaim_txbd(int ch)
 {
     r89_tx_ring_t *r = &g89_tx[ch];
     ULONG idx = r89_r32(g89_txch_hw[ch].idx_reg);
-    USHORT hw_rp = (USHORT)((idx >> 16) & 0x0FFFU);
-    r->rp = hw_rp;
+    USHORT hw_rp;
+
+    if (idx == 0xFFFFFFFFUL)
+        return;
+    hw_rp = (USHORT)((idx >> 16) & 0x0FFFU);
+    if (hw_rp < r->len)
+        r->rp = hw_rp;
 }
 
 void r89_reclaim_rpq(void)
 {
-    ULONG idx = r89_r32(R_AX_RPQ_RXBD_IDX);
-    USHORT hw_rp = (USHORT)((idx >> 16) & 0x0FFFU);
+    ULONG idx;
+    USHORT hw_rp, fl;
     USHORT processed = 0;
+
+    fl = rt_irq_save();
+    if (rt_lock_try(&g89_rpq_lock, (USHORT)(rt_cpu_id() + 1))) {
+        rt_irq_restore(fl);
+        return;
+    }
+
+    idx = r89_r32(R_AX_RPQ_RXBD_IDX);
+    hw_rp = (USHORT)((idx >> 16) & 0x0FFFU);
+    if (idx == 0xFFFFFFFFUL || hw_rp >= g89_rpq.len) {
+        rt_lock_release(&g89_rpq_lock);
+        rt_irq_restore(fl);
+        return;
+    }
 
     while (g89_rpq.wp != hw_rp && processed < g89_rpq.len) {
         UCHAR *buf = DPTR(g89_rpq.buf[g89_rpq.wp]);
@@ -445,6 +469,9 @@ void r89_reclaim_rpq(void)
     }
     if (processed)
         r89_w16(R_AX_RPQ_RXBD_IDX, g89_rpq.wp);
+
+    rt_lock_release(&g89_rpq_lock);
+    rt_irq_restore(fl);
 }
 
 int r89_tx_submit(UCHAR ch_dma, UCHAR qsel, USHORT rate, UCHAR bw,
@@ -574,6 +601,9 @@ void r89_rx_drain(int budget)
     USHORT hw_rp = (USHORT)((idx >> 16) & 0x0FFFU);
     int done = 0;
 
+    if (idx == 0xFFFFFFFFUL || hw_rp >= g89_rxq.len)
+        return;
+
     while (g89_rxq.wp != hw_rp && done < budget) {
         UCHAR *buf = DPTR(g89_rxq.buf[g89_rxq.wp]);
         ULONG bd_info = r89_get32_p(buf);
@@ -631,81 +661,63 @@ void r89_rx_drain(int budget)
 
 USHORT r89_hw_irq(void)
 {
-    ULONG isr0, isr1, h0;
-    if (!g89_trx_on || g89_irq_masked)
+    ULONG isr0;
+
+    if (!g89_trx_on || !g89_irq_en || g89_irq_masked)
         return 0;
 
-    h0   = r89_r32(R_AX_HISR0) & B_AX_HALT_C2H_INT_EN;
-    isr0 = r89_r32(R_AX_PCIE_HISR00) & g89_himr00;
-    isr1 = r89_r32(R_AX_PCIE_HISR10) & B_AX_HC10ISR_IND_INT;
-
-    if (!isr0 && !isr1 && !h0)
+    isr0 = r89_r32(R_AX_PCIE_HISR00);
+    if (isr0 == 0xFFFFFFFFUL || !(isr0 & g89_himr00))
         return 0;
 
     g89_irq_masked = 1;
-    r89_w32(R_AX_HIMR0, 0UL);
     r89_w32(R_AX_PCIE_HIMR00, 0UL);
-    r89_w32(R_AX_PCIE_HIMR10, 0UL);
     g89_irq_cnt++;
     return 1;
 }
 
 void r89_hw_service(void)
 {
-    USHORT fl;
+    USHORT id = (USHORT)(rt_cpu_id() + 1);
 
     if (!g89_trx_on)
         return;
 
-    fl = rt_irq_save();
-    if (g89_svc_lock) {
+    if (rt_lock_try(&g89_svc_lock, id)) {
         g89_svc_again = 1;
-        rt_irq_restore(fl);
         return;
     }
-    g89_svc_lock = 1;
-    rt_irq_restore(fl);
 
-    for (;;) {
-        ULONG isr0, isr1, h0;
+    do {
+        ULONG isr0;
+
+        g89_svc_again = 0;
         g89_svc_runs++;
 
-        h0   = r89_r32(R_AX_HISR0) & B_AX_HALT_C2H_INT_EN;
         isr0 = r89_r32(R_AX_PCIE_HISR00);
-        isr1 = r89_r32(R_AX_PCIE_HISR10);
-        if (h0)   r89_w32(R_AX_HISR0, h0);
-        if (isr0 && isr0 != 0xFFFFFFFFUL) {
+        if (isr0 == 0xFFFFFFFFUL)
+            break;
+        if (isr0) {
             r89_w32(R_AX_PCIE_HISR00, isr0);
             g89_hisr_last = isr0;
         }
-        if (isr1 && isr1 != 0xFFFFFFFFUL)
-            r89_w32(R_AX_PCIE_HISR10, isr1);
 
         r89_reclaim_rpq();
         r89_reclaim_fwcmd();
         r89_rx_drain(32);
         r89_link_tick();
         sta_rx_tick();
+    } while (g89_svc_again);
 
-        fl = rt_irq_save();
-        if (!g89_svc_again) {
-            g89_svc_lock = 0;
-            rt_irq_restore(fl);
-            break;
-        }
-        g89_svc_again = 0;
-        rt_irq_restore(fl);
-    }
+    rt_lock_release(&g89_svc_lock);
 }
 
 void r89_hw_hook(void)
 {
     r89_hw_service();
-    if (g89_trx_on) {
+    if (g89_irq_masked && g89_trx_on && g89_irq_en) {
         g89_irq_masked = 0;
-        r89_w32(R_AX_HIMR0, B_AX_HALT_C2H_INT_EN);
         r89_w32(R_AX_PCIE_HIMR00, g89_himr00);
-        r89_w32(R_AX_PCIE_HIMR10, B_AX_HC10ISR_IND_INT);
     }
 }
 
