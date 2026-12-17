@@ -205,6 +205,7 @@ static void poweroff_adapter(void)
 {
    UCHAR b;
 
+   r23_w8(R23_RSV_CTRL, 0x00);
    pwr_run(g_pwr_lps);
    r23_w8(R23_RF_CTRL, 0x00);
    if (r23_r8(R23_MCUFWDL) & 0x80)
@@ -270,6 +271,7 @@ static int init_mac(void)
    USHORT retry, w;
    UCHAR  b, mac_on;
 
+   g8723_pwr_fail = 0;
    r23_w8(R23_RSV_CTRL, 0x00);
    mac_on = (UCHAR)(r23_r8(R23_CR) == 0xFF ? 1 : 0);
 
@@ -434,6 +436,7 @@ static int r8723_hw_up(void)
 
    g_hw_ready  = 0;
    g_hw_failed = 0;
+   g_was_on    = 0;
    g8723_pwr_fail = g8723_llt_fail = 0;
    g8723_fw_chksum = g8723_fw_ready = 0;
 
@@ -459,19 +462,28 @@ static int r8723_hw_up(void)
    }
 
    g_hw_state = g8723_step = 5;
+   r8723_irq_disable();
    g_cut_known = 0;
    probe_cut();
    if (!g_cut_known) { dd_err("r8723 chip dead", r23_r32(R23_SYS_CFG)); g_hw_failed = 1; return -4; }
    r8723_select_fw();
-   if (r23_r8(R23_CR) != 0x00 && r23_r8(R23_CR) != 0xFF) {
-      g_was_on = 1;
-      poweroff_adapter();
-      r8723_mdelay(10);
+   {
+      UCHAR cr = r23_r8(R23_CR);
+
+      g_was_on = (USHORT)(cr != 0x00 && cr != 0xEA);
+      if (g_was_on) {
+         poweroff_adapter();
+         r8723_mdelay(10);
+      }
    }
 
    g_hw_state = g8723_step = 6;
    r8723_trx_init();
-   if (init_mac() != 0) { dd_err("r8723 init_mac", g8723_pwr_fail ? g8723_pwr_fail : g8723_llt_fail); g_hw_failed = 1; return -5; }
+   if (init_mac() != 0) {
+      dd_err("r8723 init_mac", ((ULONG)g8723_pwr_fail << 16) | g8723_llt_fail);
+      g_hw_failed = 1;
+      return -5;
+   }
 
    g_hw_state = g8723_step = 7;
    if (fw_download() != 0) { dd_err("r8723 fw_dl", g8723_mcufwdl); g_hw_failed = 1; return -6; }
@@ -547,7 +559,7 @@ static void r8723_hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT
    if (g_nbarsel) {
       ps("REGS CR="); ph(r23_r16(R23_CR), 4); ps(" RCR="); ph(r23_r32(R23_RCR), 8);
       ps(" HIMR="); ph(r23_r32(R23_HIMR), 8); ps(" HISR="); ph(r23_r32(R23_HISR), 8);
-      ps(" SECCFG="); ph(r23_r8(R23_SECCFG), 2); nl();
+      ps(" SECCFG="); ph(r23_r8(R23_SECCFG), 2); ps(" APS="); ph(r23_r32(R23_APS_FSMCO), 8); nl();
    }
 
    ps("TRX rxi="); ph(r8723_trx_state(0), 2); ps(" be="); ph(r8723_trx_state(1), 2);
