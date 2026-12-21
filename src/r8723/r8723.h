@@ -102,10 +102,11 @@
 #define R23_RXFLTMAP2        0x06A4
 #define R23_BCN_PSR_RPT      0x06A8
 
-/* RCR: APP_PHYST_RXFF | HTC_LOC_CTRL | AMF | ACF | ADF | AB | AM | APM (+ AAP scan / CBSSID linked)
- * Without APP_FCS (wlan/sta.c expects frames without trailing 4-byte FCS). */
-#define R23_RCR_SCAN         0x1000780FUL
-#define R23_RCR_LINKED       0x100078CEUL
+/* RCR: APP_MIC | APP_ICV | APP_PHYST_RXFF | HTC_LOC_CTRL | AMF | ACF | ADF | AB | AM | APM
+ * (+ AAP scan / CBSSID linked). APP_MIC | APP_ICV keeps the 8-byte CCMP MIC in the RX buffer so
+ * wlan/sta.c does not truncate the payload when stripping it; without APP_FCS (sta.c expects no FCS). */
+#define R23_RCR_SCAN         0x7000780FUL
+#define R23_RCR_LINKED       0x700078CEUL
 
 /* PCIe interrupt bits (REG_HIMR = 0x3A8, REG_HIMRE = 0x3AC) */
 #define R23_IMR_ROK          0x00000001UL

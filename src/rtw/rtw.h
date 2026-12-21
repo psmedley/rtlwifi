@@ -112,9 +112,10 @@
 #define REG_RXFLTMAP1        0x06A2
 #define REG_RXFLTMAP2        0x06A4
 
-/* receive configuration: the values the RTL8821AU driver runs with (rtl8821au/src/rtl_rx.c) */
-#define RCR_SCAN             0x1000280FUL    /* AAP|APM|AM|AB + ADF + AMF + APP_PHYST_RXFF: every network          */
-#define RCR_LINKED           0x100028CEUL    /* APM|AM|AB|CBSSID_DATA|CBSSID_BCN + ADF + AMF + APP_PHYST_RXFF      */
+/* receive configuration: APP_MIC | APP_ICV | APP_PHYST_RXFF so the 8-byte CCMP MIC stays in the RX buffer
+ * for wlan/sta.c to strip (matching rtlwifi/rtl8821ae and rtw88); without APP_FCS */
+#define RCR_SCAN             0x7000280FUL    /* AAP|APM|AM|AB + ADF + AMF + APP_MIC|APP_ICV|APP_PHYST_RXFF         */
+#define RCR_LINKED           0x700028CEUL    /* APM|AM|AB|CBSSID_DATA|CBSSID_BCN + ADF + AMF + APP_MIC|ICV|PHYST   */
 
 /* host interrupt bits (REG_HIMR / REG_HISR) */
 #define IMR_ROK              0x00000001UL
