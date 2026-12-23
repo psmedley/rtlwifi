@@ -1,16 +1,17 @@
 # RTLWIFI - Realtek PCIe WiFi for OS/2 and ArcaOS
 
-One native mixed 16/32-bit OS/2 physical device driver (`RTLWIFI.OS2`) supporting five Realtek PCI Express WiFi chipsets (mini PCIe and M.2 cards):
+One native mixed 16/32-bit OS/2 physical device driver (`RTLWIFI.OS2`) supporting six Realtek PCI Express WiFi chipset families (mini PCIe and M.2 cards):
 
 | Adapter | PCI id | Band / PHY | Firmware | Back end | Status |
 |---|---|---|---|---|---|
+| Realtek **RTL8191SE / RTL8192SE** | `10EC:8171`, `10EC:8172`, `10EC:8173`, `10EC:8174`, `10EC:8192` | 2.4 GHz 802.11b/g/n (1x1 / 1x2 / 2x2) | `RTL8192S.FW` | `src/r8192s/` | Untested |
 | Realtek **RTL8723AE** | `10EC:8723` | 2.4 GHz 802.11b/g/n (1x1) | `RTL8723A.FW` (A-cut) or `RTL8723B.FW` (B-cut) | `src/r8723/` | Hardware tested |
 | Realtek **RTL8821AE** | `10EC:8821` | 2.4 / 5 GHz 802.11ac (1x1) | `RTL8821AE.FW` | `src/rtw/` | Untested |
 | Realtek **RTL8821CE** | `10EC:C821`, `10EC:B821` | 2.4 / 5 GHz 802.11ac (1x1) | `RTL8821CE.FW` | `src/rtw88/` | Hardware tested |
 | Realtek **RTL8822CE** | `10EC:C822`, `10EC:C82F` | 2.4 / 5 GHz 802.11ac (2x2) | `RTL8822CE.FW` | `src/rtw88/` | Untested |
 | Realtek **RTL8852AE** | `10EC:8852`, `10EC:A85A` | 2.4 / 5 GHz 802.11ax (2x2) | `RTL8852AE.FW` | `src/rtw89/` | Untested |
 
-> **Hardware testing status:** **RTL8723AE** and **RTL8821CE** are confirmed working on real hardware. **RTL8821AE**, **RTL8822CE**, and **RTL8852AE** are implemented and compile cleanly, but are **untested on hardware**. If you test one of the untested cards, please capture `copy \DEV\WRND32$ con > rtlwifi.txt` (and COM1 output if available) using the bring-up checklists in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-what-to-look-at-first-open-questions-for-the-first-hardware-runs) or [docs/RTL8852AE.md](docs/RTL8852AE.md).
+> **Hardware testing status:** **RTL8723AE** and **RTL8821CE** are confirmed working on real hardware. **RTL8191SE/RTL8192SE**, **RTL8821AE**, **RTL8822CE**, and **RTL8852AE** are implemented and compile cleanly, but are **untested on hardware**. If you test one of the untested cards, please capture `copy \DEV\WRND32$ con > rtlwifi.txt` (and COM1 output if available) using the bring-up checklists in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-what-to-look-at-first-open-questions-for-the-first-hardware-runs) or [docs/RTL8852AE.md](docs/RTL8852AE.md).
 
 At boot the driver detects which card is installed by PCI device ID and dispatches all hardware operations to the matching back end at run time (`src/rtl_mux.c`).
 
@@ -25,7 +26,8 @@ Built as a mixed 16/32-bit LX `PHYSDEVICE` driver (following the `exp/mixed-16-3
 |---|---|
 | Mixed 16/32-bit OS/2 plumbing (`src/os2/`): LX `PHYSDEVICE` headers (`RTWHLP$` -> `WRND32$`), SMP-safe 16/32-bit thunks, KEE memory/locks, PCI configuration, flat BAR2 MMIO (8/16/32-bit, sized per back end), interrupt and serialized 16-bit context hook, NDIS MAC, GenMAC OIDs, status and debug channel | the **iwlwifi** OS/2 driver ([psmedley/iwlwifi](https://github.com/psmedley/iwlwifi), `exp/mixed-16-32` branch), itself modeled on `uniaud32` / MultiMac and derived from the QCA6174 and RTL88EU drivers |
 | The chip-independent station (`src/wlan/`): scan table, authentication / association, WPA2 keys from the supplicant, EAPOL queue, Ethernet <-> 802.11, Block Ack reorder buffer (4 sessions), 5 GHz band preference | the same iwlwifi driver plus Realtek additions (`BAND`, 4 BA sessions, `EV` log, `hw_cmd`) |
-| Runtime chipset dispatcher (`src/rtl_mux.c`) | unifies `rtw/`, `rtw88/`, `r8723/`, and `rtw89/` behind `wlan/hw.h` (`hw_ops_t`) |
+| Runtime chipset dispatcher (`src/rtl_mux.c`) | unifies `rtw/`, `rtw88/`, `r8723/`, `r8192s/`, and `rtw89/` behind `wlan/hw.h` (`hw_ops_t`) |
+| RTL8191SE / RTL8192SE back end (`src/r8192s/`): BAR1 16 KB MMIO, AFE/PLL/MAC power-on, TXCMD-ring IMEM/EMEM/DMEM firmware download, MAC/BB/1T1R/1T2R/PG/AGC/RF-A/RF-B tables, eFuse (1T1R/1T2R/2T2R), MRC, ePHY setup, 2.4 GHz channel/TX power, OWN-bit DMA rings, CAM keys | Linux **rtlwifi** (`rtl8192se/*`, `pci.c`, `efuse.c`, `cam.c`); station steps and rate ladder as in `src/r8723/` |
 | RTL8723AE back end (`src/r8723/`): A/B-cut detection, power sequences, LLT, 8051 firmware download, MAC/BB/AGC/RF tables, 2.4 GHz channel/IQK/LCK, eFuse, single-antenna coexistence path, OWN-bit DMA rings, CAM keys | Linux **rtlwifi** (`rtl8723ae/*`, `rtl8723com/*`, `pci.c`, `efuse.c`, `cam.c`); station steps and rate ladder as in `src/rtw/` |
 | RTL8821AE back end (`src/rtw/`): power-on, LLT, firmware download, MAC / BB / AGC / RF tables, band and channel, 5 GHz transmit power, eFuse, firmware IQ calibration, receiver gain, CAM keys, TX descriptor, RX status, rate ladder | the **RTL8821AU** USB driver of OS2World's [DRV-NET-RTLUSBWifi](https://github.com/OS2World/DRV-NET-RTLUSBWifi) ([`rtl8821au/`](https://github.com/OS2World/DRV-NET-RTLUSBWifi/tree/main/rtl8821au)) + PCIe DMA/power from Linux **rtlwifi** `rtl8821ae` |
 | RTL8821CE / RTL8822CE back end (`src/rtw88/`): power sequences, firmware download through the reserved page and the DDMA engine, FIFO / LLT / H2C queue set-up, MAC init, register tables (8821C and 8822C Jaguar3 BB/AGC/RFK/RF-A/RF-B), DACK and eFuse trims (8822C), channel switch (20/40/80 MHz), 1x1 / 2x2 TX power, eFuse, WiFi-only Bluetooth coexistence, buffer-descriptor rings, keys, port registers | Linux **rtw88** (`main.c`, `mac.c`, `pci.c`, `fw.c`, `phy.c`, `efuse.c`, `tx.c`, `sec.c`, `coex.c`, `rtw8821c.c`, `rtw8821c_table.c`, `rtw8822c.c`, `rtw8822c_table.c`); the station steps and the rate ladder as in the 8821AE back end |
@@ -52,6 +54,7 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 
 1. Copy `bin\RTLWIFI.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, 
 2. Copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI`:
+   * RTL8191SE / RTL8192SE: `bin\firmware\RTL8192S.FW`
    * RTL8723AE: `bin\firmware\RTL8723A.FW` and `bin\firmware\RTL8723B.FW`
    * RTL8821AE: `bin\firmware\RTL8821AE.FW`
    * RTL8821CE: `bin\firmware\RTL8821CE.FW`
@@ -69,6 +72,7 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 
 Firmware, all Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under `bin\firmware\LICENCE.rtlwifi_firmware.txt`:
 
+* `RTL8192S.FW` = `rtlwifi/rtl8192sefw.bin` (signature `0x8192`, 80,208 bytes).
 * `RTL8723A.FW` = `rtlwifi/rtl8723fw.bin` (A-cut, signature `0x2301`).
 * `RTL8723B.FW` = `rtlwifi/rtl8723fw_B.bin` (B-cut, signature `0x2302`).
 * `RTL8821AE.FW` = `rtlwifi/rtl8821aefw_29.bin`. The RTL8821AU driver's `RTL8821AU.FW` (Realtek's version 42 "nic" image) is accepted as well; with it the firmware IQ calibration runs after 5 GHz joins.
@@ -87,7 +91,7 @@ RTLWIFI: ready; firmware loaded at boot (hardware bring-up at INITCOMPLETE).
 
 * **No `RTLWIFI:` line at all**: the driver was not loaded or did not get as far as printing. Check the `DEVICE=` line (full path) and that it comes after `PROTMAN.OS2` and the other NDIS lines. `/B` makes the driver beep the number of the step it reached (n short beeps, a pause, again) - the last group counted is where it stopped; `/S1` ... `/S9` end the start-up after that step (to find a step that hangs the boot).
 * **"no supported Realtek adapter found"**: OS/2 does not see a supported card (`pci.exe` / Hardware Manager will confirm the PCI ID).
-* **Loaded, but `STATE=0000 DOWN` and `FWFILE ... missing` after the STARTUP.CMD copy**: the firmware was not accepted. The `WRITE` line of `copy \DEV\WRND32$ con` says why: `head=` is the first four bytes of what was written (`0123` = 8723A A-cut, `0223` = 8723A B-cut, `0121` = 8821AE, `2188` = 8821CE, `2288` = 8822CE, `FF..` = 8852AE multi-FW container), `kind=1` is matching firmware, `kind=2` is firmware for another chipset/cut (ignored), `kind=3` is text, `err=1 rc=2` means no memory for it. No `WRITE streams=0001` at all means the copy never reached the driver.
+* **Loaded, but `STATE=0000 DOWN` and `FWFILE ... missing` after the STARTUP.CMD copy**: the firmware was not accepted. The `WRITE` line of `copy \DEV\WRND32$ con` says why: `head=` is the first four bytes of what was written (`9281` = 8191SE/8192SE, `0123` = 8723A A-cut, `0223` = 8723A B-cut, `0121` = 8821AE, `2188` = 8821CE, `2288` = 8822CE, `FF..` = 8852AE multi-FW container), `kind=1` is matching firmware, `kind=2` is firmware for another chipset/cut (ignored), `kind=3` is text, `err=1 rc=2` means no memory for it. No `WRITE streams=0001` at all means the copy never reached the driver.
 * **Joins, then drops**: the `EV` lines of the status text are a log of the link (time in ms, code, argument; the codes are in `src/wlan/wlan.h`): who asked to leave (the host, the AP with its reason code, or the driver's own beacon timeout) and what happened before. Send the whole status text taken right after a drop.
 * **"NDIS MAC is not registered"**: `[RTLWIFI_NIF]` is missing in `PROTOCOL.INI` or `PROTMAN$` is loaded after the driver. The adapter still works as a GenMAC device, but TCP/IP cannot bind it.
 
@@ -156,17 +160,18 @@ Linux (cross): Open Watcom 2.0 (`wcc386`, `wasm`, `wlink`, `binl64` on `PATH`, `
 ```
 src/os2/       Mixed 16/32-bit OS/2 plumbing (from iwlwifi exp/mixed-16-32; BAR2 selection and 8/16/32-bit MMIO)
 src/wlan/      Chip-independent station (wlan/sta.c) and hw.h (hw_ops_t back-end contract)
-src/rtl_mux.c  Runtime PCI dispatcher selecting rtw/, rtw88/, r8723/, or rtw89/
+src/rtl_mux.c  Runtime PCI dispatcher selecting rtw/, rtw88/, r8723/, r8192s/, or rtw89/
+src/r8192s/    RTL8191SE / RTL8192SE back end (g_r8192s_ops)
 src/r8723/     RTL8723AE back end (g_r8723_ops)
 src/rtw/       RTL8821AE back end (g_rtw_ops)
 src/rtw88/     RTL8821CE (g_r88_ops) and RTL8822CE (g_r8822c_ops) back ends
 src/rtw89/     RTL8852AE back end (g_r89_ops)
 install/       PROTOCOL.INI.example, STARTUP.CMD.example, RTWMAC.CMD
 bin/           RTLWIFI.OS2, RTLWIFI.NIF
-bin/firmware/  RTL8723A.FW, RTL8723B.FW, RTL8821AE.FW, RTL8821CE.FW, RTL8822CE.FW, RTL8852AE.FW, firmware licence
+bin/firmware/  RTL8192S.FW, RTL8723A.FW, RTL8723B.FW, RTL8821AE.FW, RTL8821CE.FW, RTL8822CE.FW, RTL8852AE.FW, firmware licence
 docs/          ARCHITECTURE.md, RTL8723AE.md, RTL8821CE.md, RTL8852AE.md
 tests/         Host tests (wlan/sta.c LLC + BA reorder, rtw89 firmware container parser)
-tools/         gen_tbl.py (8821AE), gen_tbl88.py (8821CE), gen_tbl8822c.py (8822CE), gen_tbl8723.py (8723AE)
+tools/         gen_tbl.py (8821AE), gen_tbl88.py (8821CE), gen_tbl8822c.py (8822CE), gen_tbl8723.py (8723AE), gen_tbl8192s.py (8191SE/8192SE)
 ```
 
 Source comments that name `rtl8821au/src/...` mean the RTL8821AU driver in [OS2World/DRV-NET-RTLUSBWifi](https://github.com/OS2World/DRV-NET-RTLUSBWifi/tree/main/rtl8821au/src), where the RTL8821AE driver started.

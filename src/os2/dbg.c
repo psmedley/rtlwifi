@@ -293,7 +293,8 @@ static void build_status(void)
    ps("ADAPTER="); ps(hw_name()); nl();
    ps("PCI="); ph(g_pci_bdf, 4); ps(" ID="); ph(g_pci_ven, 4); ps(":"); ph(g_pci_dev, 4);
    ps(" SUB="); ph(g_pci_subven, 4); ps(":"); ph(g_pci_subdev, 4);
-   ps(" REV="); ph(g_pci_rev, 2); ps(" IRQ="); ph(g_pci_irq, 2); ps(" BAR2="); ph(g_bar0, 8); nl();
+   ps(" REV="); ph(g_pci_rev, 2); ps(" IRQ="); ph(g_pci_irq, 2);
+   ps(" BAR"); ph((ULONG)((g_bar_cfg - 0x10) >> 2), 1); ps("="); ph(g_bar0, 8); nl();
    ps("WRITE streams="); ph(g_wr_streams, 4); ps(" closed="); ph(g_wr_closed, 4); ps(" writes="); ph(g_wr_n, 4);
    ps(" first="); ph(g_wr_first, 4); ps(" head="); for (i = 0; i < 4; i++) ph(g_wr_head[i], 2);
    ps(" kind="); ph(g_wr_kindlast, 1); ps(" (1 fw, 2 other-fw, 3 text) err="); ph(g_wr_errlast, 1); ps(" rc="); ph(g_wr_rc, 1);

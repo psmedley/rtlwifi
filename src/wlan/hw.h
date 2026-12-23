@@ -43,6 +43,7 @@ extern const hw_ops_t g_rtw_ops;                /* RTL8821AE back end (src/rtw/)
 extern const hw_ops_t g_r88_ops;                /* RTL8821CE back end (src/rtw88/)                   */
 extern const hw_ops_t g_r8822c_ops;             /* RTL8822CE back end (src/rtw88/)                   */
 extern const hw_ops_t g_r8723_ops;              /* RTL8723AE back end (src/r8723/)                   */
+extern const hw_ops_t g_r8192s_ops;             /* RTL8191SE / RTL8192SE back end (src/r8192s/)      */
 extern const hw_ops_t g_r89_ops;                /* RTL8852AE back end (src/rtw89/)                   */
 
 /* ---- identity ------------------------------------------------------------------------------------- */

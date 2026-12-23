@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # wlink directives for RTLWIFI.OS2 (unified mixed 16/32-bit OS/2 LX Physical Device Driver
-# for Realtek PCIe WiFi adapters: RTL8723AE, RTL8821AE, RTL8821CE, RTL8822CE, RTL8852AE).
+# for Realtek PCIe WiFi adapters: RTL8191SE/8192SE, RTL8723AE, RTL8821AE, RTL8821CE, RTL8822CE, RTL8852AE).
 # Modeled on uniaud32, MultiMac, and psmedley/iwlwifi (exp/mixed-16-32):
 #   Object 1: DATA16 (device headers RTWHLP$ -> WRND32$ at offset 0, NDIS 2.0.1 tables)
 #   Object 2: CODE16 (16-bit stubs, Ring-3 INIT helper, NDIS thunks, DevHlp trampoline)
@@ -69,6 +69,12 @@ file obj/r8723_phy.obj
 file obj/r8723_trx.obj
 file obj/r8723_sta.obj
 file obj/r8723_tbl.obj
+file obj/r8192s_io.obj
+file obj/r8192s_hal.obj
+file obj/r8192s_phy.obj
+file obj/r8192s_trx.obj
+file obj/r8192s_sta.obj
+file obj/r8192s_tbl.obj
 file obj/r89_io.obj
 file obj/r89_fw.obj
 file obj/r89_trx.obj
