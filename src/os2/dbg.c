@@ -263,13 +263,12 @@ static void nl(void) { ps("\r\n"); }
 
 extern ULONG  g_tpms, g_hk_d_sum, g_hk_d_max, g_hk_b_sum, g_hk_b_max;
 extern ULONG  g_hk_tn, g_hk_runs32;
-extern USHORT g_ind_drop_busy, g_ind_drop_off, g_ind_tmo, g_ind_reent, g_q_hi, g_hook_n, g_hook_max;
 extern USHORT g_hook_runs, g_lat_max, g_lat_n, g_busy_max;
 extern ULONG  g_lat_sum, g_busy_tot;
 extern ULONG  g_oidlog[], g_oidlog_st[];
 extern UCHAR  g_oidlog_set[];
 extern USHORT g_oidlog_n, g_ioctl_n, g_bad_n, g_bad_cf;
-USHORT ndis_state(USHORT what);
+extern USHORT g_tx_busy_n, g_tx_noaddr_n;
 
 static void build_status(void)
 {
@@ -277,9 +276,9 @@ static void build_status(void)
 
    g_tn = 0;
    ps("DRIVER=" DRV_NAME " " DRV_VERSION " " DRV_BUILD " built " __DATE__ " " __TIME__); nl();
-   ps("MIXED32 CODE="); ph(g_cs32_start, 8); ps(" LEN="); ph(g_cs32_len, 8);
+   ps("MAC32 32BIT CODE="); ph(g_cs32_start, 8); ps(" LEN="); ph(g_cs32_len, 8);
    ps(" DATA="); ph(g_ds32_start, 8); ps(" LEN="); ph(g_ds32_len, 8);
-   ps(" DMACHUNKS="); ph(dma_nchunks(), 2); ps(" DATA16SEL="); ph(g_data16_sel, 4); nl();
+   ps(" DMACHUNKS="); ph(dma_nchunks(), 2); nl();
    {
       USHORT c;
 
@@ -304,12 +303,9 @@ static void build_status(void)
    nl();
    ps("NETS="); ph(g_nnet, 4); ps(" IRQS="); ph(g_irq_count, 4); ps(" SPUR="); ph(g_irq_spurious, 4);
    ps(" HOOK="); ph(g_hook_runs, 4); ps(" IRQHOOKED="); ph(g_irq_hooked, 1);
-   ps(" MSI="); ph(g_msi, 1); ps("/"); ph(g_msi_irq, 2); ps("/stage"); ph(g_msi_stage, 1); ps("/att"); ph(g_psd_attach_rc, 4);
-   ps("/rc"); ph((ULONG)g_msi_rc, 8); ps("/sirq"); ph(g_msi_sirq, 4); ps("/calls"); ph(g_irq_calls, 2); ps("/ar"); ph(g_msi_ar, 4);
-   ps(" RM=stage"); ph(g_rm_stage, 1); ps("/"); ph((ULONG)g_rm_rc, 4); ps("/irq"); ph((ULONG)g_rm_irq_rc, 4);
-   ps(" PIN="); ph(g_pci_pin, 1); ps(" BARWIN="); ph(g_nbarsel, 2); nl();
+   ps(" BARWIN="); ph(g_nbarsel, 2); ps(" (MSI and Resource Manager registration: not in MAC32 1.0; shared legacy IRQ)"); nl();
    ps("IOCTLS="); ph(g_ioctl_n, 4); ps(" OTHER="); ph(g_bad_n, 4); ps(" LASTOTHER(cat/func)="); ph(g_bad_cf, 4);
-   ps(" LANNUM="); ph(g_lannum, 2); nl();
+   nl();
    {
       USHORT n = g_oidlog_n, first = (n > 16) ? (USHORT)(n - 16) : 0, k;
 
@@ -343,11 +339,10 @@ static void build_status(void)
       ps(" run avg="); ph(g_hk_runs32 ? u32_div(u32_div(g_hk_b_sum, g_hk_runs32) << 8, tpu) : 0, 6);
       ps(" max="); ph(u32_div(g_hk_b_max, tpu), 6); ps(" ticks/ms="); ph(g_tpms, 8); nl();
    }
-   ps("NDISIND dropped(busy,off)="); ph(g_ind_drop_busy, 4); ps(","); ph(g_ind_drop_off, 4); ps(" timeouts="); ph(g_ind_tmo, 4);
-   ps(" reentered="); ph(g_ind_reent, 4); ps(" queue-high="); ph(g_q_hi, 2); ps(" hook-runs="); ph(g_hook_n, 4); ps(" hook-max="); ph(g_hook_max, 4); nl();
-   ps("NDIS reg="); ph(ndis_state(8), 1); ps(" status="); ph(ndis_state(0), 4); ps(" filter="); ph(ndis_state(1), 4);
-   ps(" rxbufs="); ph(ndis_state(6), 2); ps(" txbuf="); ph(ndis_state(7), 1); ps(" tx="); ph(ndis_state(2), 4);
-   ps(" txhw="); ph(ndis_state(3), 4); ps(" rx="); ph(ndis_state(4), 4); ps(" nobuf="); ph(ndis_state(5), 4); nl();
+   ps("MAC32 ready="); ph(os_state(0), 1); ps(" open="); ph(os_state(1), 1); ps(" link="); ph(os_state(2), 1);
+   ps(" tx="); ph(os_state(3), 4); ps(" txbusy="); ph(os_state(4), 4); ps(" txnolink="); ph(os_state(8), 4);
+   ps(" txerr="); ph(os_state(7), 4); ps(" txwait="); ph(os_state(9), 1);
+   ps(" rx="); ph(os_state(5), 4); ps(" nobuf="); ph(os_state(6), 4); nl();
    ps("MGMTRX(from the AP, subtype 0-15; 1 assoc resp, 11 auth, 12 deauth, 10 disassoc, 13 action)=");
    for (i = 0; i < 16; i++) { ph(g_rx_mgmt[i], 2); ps(i < 15 ? "," : ""); }
    nl();

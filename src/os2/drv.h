@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * drv.h - OS/2 services shared by every module of the mixed 16/32-bit RTL8821AE/CE driver.
+ * drv.h - OS/2 services shared by every module of the RTL8821AE/CE driver (MAC32 build: pure 32-bit, one 16-bit header).
  */
 #ifndef DRV_H
 #define DRV_H
@@ -9,12 +9,13 @@
 
 #define DRV_NAME        "RTL8821"
 #define DRV_CHIP        "Realtek RTL8821AE / RTL8821CE"
-#define DRV_VERSION     "0.0.16"
-#define DRV_BUILD       "mixed16/32"
+#define DRV_VERSION     "0.0.16-mac32"
+#define DRV_BUILD       "MAC32 32-bit"
 #define DRV_NIF         "RTL8821_NIF"
+#define DRV_M32NAME     "WRND32$"                /* the MAC32 module name = DRIVERNAME in PROTOCOL.INI */
 #define DRV_NIF_LC      "rtl8821_nif"
 #define DRV_NIF_FILE    "RTL8821.NIF"
-#define DRV_DESC        "Realtek RTL8821AE/CE PCIe WLAN (OS/2 native)"
+#define DRV_DESC        "Realtek RTL8821AE/CE PCIe WLAN (OS/2 native, MAC32)"
 
 #ifndef TRACE
 #define TRACE 1
@@ -56,10 +57,10 @@ ULONG  dd_ms(void);
 void   dd_msleep(USHORT ms);
 #define dd_udelay(us) dd_iodelay(us)
 
-/* ---- PCI and MMIO (pci.c) ---------------------------------------------------------------------- */
+/* ---- PCI and MMIO (pci.c; PCI configuration through the MAC32 services) ----------------------------- */
 extern USHORT g_pci_bdf;
 extern USHORT g_pci_ven, g_pci_dev, g_pci_subven, g_pci_subdev;
-extern UCHAR  g_pci_rev, g_pci_irq;
+extern UCHAR  g_pci_rev, g_pci_irq, g_pci_pin;
 extern ULONG  g_bar0;
 extern UCHAR  g_bar_cfg;                        /* configuration offset of register BAR (18h = BAR2) */
 extern ULONG  g_bar_len;
@@ -70,6 +71,7 @@ USHORT pci_cfg_rd16(UCHAR reg);
 void   pci_cfg_wr16(UCHAR reg, USHORT v);
 int    pci_enable(void);
 int    bar_map(void);
+void   bar_unmap(void);
 ULONG  mmio_rd(ULONG off);
 void   mmio_wr(ULONG off, ULONG v);
 UCHAR  mmio_rd8(ULONG off);
@@ -86,10 +88,12 @@ extern USHORT g_irq_hooked, g_irq_count, g_irq_spurious, g_nbarsel;
 typedef struct {
    UCHAR *va;                                   /* flat 32-bit virtual address                      */
    ULONG  phys;                                 /* 32-bit physical (= device DMA) address           */
+   ULONG  size;                                 /* dma_big_alloc: the size to give back             */
 } DMA;
 #define DPTR(d)         ((d).va)
 
 int    mem_init(void);
+void   mem_release(void);
 int    dma_get(USHORT size, DMA *d);
 int    dma_get_al(USHORT size, USHORT align, DMA *d);
 USHORT dma_free_bytes(void);
@@ -99,10 +103,6 @@ int    dma_big_alloc(ULONG size, USHORT align, DMA *d);
 void   dma_big_free(DMA *d);
 void  *phys_ioremap(ULONG phys, ULONG size);    /* task-time temporary physical mapping (KernVMAlloc) */
 void   phys_iounmap(void *va);
-
-/* GDT selectors reserved at INIT for 16-bit NDIS interoperability */
-extern USHORT g_ndis_rx_sel[4];                 /* 4 x 64 KB NDIS ReceiveChain buffers              */
-extern USHORT g_scr_tx_sel;                     /* 1 interrupt-safe scratch selector for ptrType==0 */
 
 /* Firmware blob (up to 4 MB in flat 64 KB KernVMAlloc blocks) */
 #define BLOB_MAXBLK  64
@@ -118,29 +118,20 @@ int    blob_read(BLOB *b, ULONG off, UCHAR *dst, USHORT n);
 ULONG  blob_rd32(BLOB *b, ULONG off);
 void   blob_reset(BLOB *b);
 
-/* ---- NDIS and GenMAC (ndis.c, genmac.c) -------------------------------------------------------- */
+/* ---- MAC32 face (m32.c) and GenMAC (genmac.c) ------------------------------------------------------- */
 extern USHORT g_lannum;
 extern UCHAR  g_mymac[6];
 extern UCHAR  g_cfgmac;
-extern UCHAR  g_msi, g_msi_irq, g_nomsi, g_norm;
-extern USHORT g_psd_attach_rc, g_msi_stage;
-extern long   g_msi_rc;
-extern ULONG  g_psd_tbl;
-void   msi_init(void);
-void   rm_register(void);
-void   rm_irq_register(UCHAR level, UCHAR shared);
-extern USHORT g_rm_stage;
-extern UCHAR  g_pci_pin;
-extern long   g_rm_rc, g_rm_irq_rc;
-extern UCHAR  g_mac_late;                       /* 1 = the stack bound with the placeholder MAC     */
-void   ndis_setup_16(USHORT data16_sel, USHORT off_ndis16);
-void   ndis_set_irq(UCHAR irq);
-void   ndis_set_registered(USHORT ok);
-int    ndis_set_mac(UCHAR *m);
-void   ndis_default_mac(void);
-UCHAR *ndis_rx_get(USHORT *handle);
-void   ndis_rx_put(USHORT h, USHORT len);
-void   ndis_hook_deliver(void);
+extern UCHAR  g_mac_late;                       /* 1 = the stack opened with the placeholder MAC    */
+int    os_set_mac(UCHAR *m);                    /* the adapter's address, once the eFuse is read    */
+void   os_default_mac(void);
+UCHAR *os_rx_get(void **handle);                /* a receive buffer of the stack (max_frame bytes)  */
+void   os_rx_put(void *handle, USHORT len);     /* the frame is in it: queue it                     */
+void   os_rx_free(void *handle);
+void   os_rx_flush(void);                       /* hand the queued frames to the stack (task time)  */
+void   os_link_check(void);                     /* tell the stack when the link changes (task time) */
+USHORT os_state(USHORT what);                   /* counters for the status text                     */
+void   os_say(const char *s);
 void   dd_genmac_ioctl(RP_GENIOCTL *rp);
 void   dd_shutdown(void);
 void   nic_lock(void);
@@ -152,13 +143,8 @@ void   dd_dev_close(USHORT sfn);
 void   dd_dev_write(USHORT sfn, ULONG phys, USHORT n);
 USHORT dd_dev_read(USHORT sfn, ULONG phys, USHORT n);
 
-/* ---- interrupt / context hook glue (pci.c) ----------------------------------------------------- */
-USHORT __cdecl dd_irq_c(void);
-void   __cdecl dd_hook_c(void);
-
 #include "hw.h"
 #include "wlan.h"
 
 #endif
 
-extern USHORT g_msi_sirq, g_irq_calls, g_msi_ar;

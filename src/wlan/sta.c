@@ -851,7 +851,7 @@ USHORT sta_eapol_get(UCHAR FAR *dst, USHORT max)
 
 static void rx_eth(UCHAR FAR *eth, USHORT len)
 {
-   static USHORT h;                                    /* address passed on: static (SS != DS)               */
+   static void *h;                                     /* the stack's receive buffer handle                  */
    UCHAR FAR *d;
 
    if (eth[12] == 0x88 && eth[13] == 0x8E) {           /* EAPOL: to the supplicant, never to the stack      */
@@ -871,14 +871,14 @@ static void rx_eth(UCHAR FAR *eth, USHORT len)
       g_rx_drop[5]++;
       return;
    }
-   d = ndis_rx_get(&h);
+   d = os_rx_get(&h);
    if (!d) {
       g_rx_nobuf++;
       return;
    }
    fmemcpy(d, eth, len);
    g_rx_ndis++;
-   ndis_rx_put(h, len);
+   os_rx_put(h, len);
 }
 
 /* An 802.11 frame from the air (FCS removed). Service path: must not block. */

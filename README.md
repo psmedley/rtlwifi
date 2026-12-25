@@ -1,5 +1,7 @@
 # RTL8821 - Realtek RTL8821AE / RTL8821CE PCIe WiFi for OS/2 and ArcaOS
 
+> Branch `mac32`: a pure 32-bit build on the MAC32 interface instead of NDIS; see [docs/MAC32.md](docs/MAC32.md). Experimental and untested on hardware.
+
 One native mixed 16/32-bit OS/2 physical device driver (`RTL8821.OS2`) supporting both Realtek 802.11ac one-stream PCI Express adapters (mini PCIe and M.2 cards):
 
 | Adapter | PCI id | Driver | Firmware | Back end |

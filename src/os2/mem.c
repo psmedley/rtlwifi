@@ -1,13 +1,18 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * mem.c - Flat 32-bit DMA memory, physical MMIO mapping, and firmware blob storage (OS/2 KEE).
+ * mem.c - Flat 32-bit DMA memory (MAC32 service dma_alloc), physical MMIO mapping for the firmware
+ * file's buffer, and firmware blob storage (OS/2 KEE).
  *
- * Uses KernVMAlloc + KernLinToPageList so DMA rings, RX buffers, BAR0 and firmware blobs all
- * live in flat 32-bit kernel address space with zero per-packet GDT selector remapping.
- * Only 5 GDT selectors are allocated at INIT: 4 for 16-bit NDIS ReceiveChain buffers and
- * 1 interrupt-safe scratch selector (g_scr_tx_sel) for NDIS TransmitChain physical blocks.
+ * The DMA rings, RX buffers and the firmware chunks live in flat 32-bit kernel address space.
+ * The DMA pool is 64 KB chunks from svc->dma_alloc (resident, physically contiguous, below 4 GB);
+ * the chip code carves its rings and buffers out of them. No GDT selectors: nothing here is 16-bit.
  */
 #include "drv.h"
+#include "mac32.h"
+
+extern struct mac32 MAC32_CALL mac32_card;
+#define M     (&mac32_card)
+#define SVC   (mac32_card.svc)
 
 #define NCHUNK      24                          /* 24 x 64 KB = 1.5 MB of contiguous DMA chunks */
 #define CHUNK_SZ    0x10000UL
@@ -18,12 +23,9 @@ static ULONG  g_cphys[NCHUNK];
 static USHORT g_cused[NCHUNK];
 static USHORT g_nchunk;
 
-USHORT g_ndis_rx_sel[4];
-USHORT g_scr_tx_sel;
-
 BLOB g_fwblob;
 
-/* Allocate fixed (optionally physically contiguous) 32-bit flat memory with EARLYMEMINIT fallback */
+/* Allocate fixed 32-bit flat memory (for the firmware blob chunks; not DMA) */
 static int vmalloc_flat(ULONG size, ULONG extra_flags, void **out_va, ULONG *out_phys)
 {
    void *va = NULL;
@@ -52,22 +54,16 @@ static int vmalloc_flat(ULONG size, ULONG extra_flags, void **out_va, ULONG *out
    return 0;
 }
 
-/* INIT: reserve the 5 GDT selectors for NDIS 16-bit interop and allocate contiguous DMA chunks. */
+/* mac32_init: allocate the contiguous DMA chunks (as many as the system gives, up to NCHUNK). */
 int mem_init(void)
 {
    USHORT i;
 
-   if (!g_init16 || rt_dh_alloc_gdt16(5))
-      return -1;
-   for (i = 0; i < 4; i++)
-      g_ndis_rx_sel[i] = g_init16->gdt_sels[i];
-   g_scr_tx_sel = g_init16->gdt_sels[4];
-
    for (i = 0; i < NCHUNK; i++) {
-      void *va = NULL;
-      ULONG ph = 0;
+      uint32_t ph = 0;
+      void    *va = SVC->dma_alloc(M, (unsigned)CHUNK_SZ, 0, &ph);
 
-      if (vmalloc_flat(CHUNK_SZ, KEE_VMA_CONTIG, &va, &ph))
+      if (!va)
          break;
       g_cva[i]   = (UCHAR *)va;
       g_cphys[i] = ph;
@@ -75,6 +71,16 @@ int mem_init(void)
    }
    g_nchunk = i;
    return g_nchunk ? 0 : -2;
+}
+
+/* mac32_init failed: give the chunks back. */
+void mem_release(void)
+{
+   while (g_nchunk > 0) {
+      g_nchunk--;
+      SVC->dma_free(M, g_cva[g_nchunk], (unsigned)CHUNK_SZ);
+      g_cva[g_nchunk] = NULL;
+   }
 }
 
 /* Carve a buffer whose PHYSICAL address is aligned to align (power of 2, <= 4096). */
@@ -131,22 +137,30 @@ int dma_big_alloc(ULONG size, USHORT align, DMA *d)
    alloc_sz = (size + 4095UL) & ~4095UL;
    if (!alloc_sz)
       alloc_sz = 4096UL;
-   if (vmalloc_flat(alloc_sz, KEE_VMA_CONTIG, &va, &ph)) {
+   {
+      uint32_t p32 = 0;
+
+      va = SVC->dma_alloc(M, (unsigned)alloc_sz, 0, &p32);
+      ph = p32;
+   }
+   if (!va) {
       d->va = NULL;
       d->phys = 0;
       return -1;
    }
    d->va   = (UCHAR *)va;
    d->phys = ph;
+   d->size = alloc_sz;
    return 0;
 }
 
 void dma_big_free(DMA *d)
 {
    if (d && d->va) {
-      KernVMFree(d->va);
+      SVC->dma_free(M, d->va, (unsigned)d->size);
       d->va = NULL;
       d->phys = 0;
+      d->size = 0;
    }
 }
 

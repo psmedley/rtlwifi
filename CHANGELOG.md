@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.16-mac32 (branch `mac32`, 2026-12-25) - experimental, untested on hardware
+
+A pure 32-bit build on the MAC32 interface (draft 0.4, OS2TCPIP project; see `docs/MAC32.md`) instead of NDIS 2.0.1.
+
+* The only 16-bit code left is `src/os2/m32hdr.asm`, a wasm port of the MAC32 template header (device `WRND32$`,
+  registration with `\DEV\MAC32$`). `ndis.c`, `ndis16.asm`, `startup16.asm`, `rt32.asm` and `strat.c` are gone;
+  `m32.c` provides `mac32_init` / `mac32_strategy` and the ops table; `rtprim.asm` keeps the few CPU primitives.
+* PCI configuration, BAR mapping, the shared interrupt, the deferred service and the DMA pool go through the MAC32
+  services (`pci.c`, `mem.c`). Receive and transmit use `rx_get/rx_put/rx_deliver`, `transmit` and `tx_ready`;
+  link state is reported with `svc->link` (up = associated and keyed).
+* PROTOCOL.INI keywords are read through `svc->ini_get`. MSI and Resource Manager registration are dropped (no MAC32 1.0
+  service); `MSI` and `RM` are ignored. `/W`, `/S` and `/AA` boot switches do nothing; messages go to the MAC32 log.
+* Needs PROTMAN.OS2 and AFINETK.SYS of OS2TCPIP 1.0.0.15 or later. The `main` branch NDIS build is unchanged.
+
 ## 0.0.16 "dev" (2026-12-04)
 
 Dave McKenna, 0.0.15: `rdu` and the receive FIFO overflow stay at 0 (the larger ring did its job), the speed did not change
