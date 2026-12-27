@@ -235,6 +235,35 @@ int blob_write(BLOB *b, ULONG src_phys, USHORT n)
    return 0;
 }
 
+/* Append a file that PROTMAN holds (flat memory, MAC32 file_get) to the blob. */
+int blob_write_flat(BLOB *b, const UCHAR *src, ULONG n)
+{
+   while (n) {
+      ULONG  bi   = b->len >> 16;
+      USHORT boff = (USHORT)(b->len & 0xFFFFUL);
+      ULONG  room, k;
+
+      if (bi >= BLOB_MAXBLK)
+         return -1;
+      if (bi >= b->nblk) {
+         void *va = NULL;
+
+         if (vmalloc_flat(CHUNK_SZ, 0UL, &va, NULL))
+            return -2;
+         b->blk[b->nblk++] = (UCHAR *)va;
+      }
+      room = CHUNK_SZ - boff;
+      k = (room < n) ? room : n;
+      if (k > 0xFFFFUL)
+         k = 0xFFFFUL;                       /* rt_movmem takes a USHORT */
+      rt_movmem(b->blk[bi] + boff, (void *)src, (USHORT)k);
+      b->len += k;
+      src += k;
+      n -= k;
+   }
+   return 0;
+}
+
 int blob_read(BLOB *b, ULONG off, UCHAR *dst, USHORT n)
 {
    if (off + n > b->len || off + n < off)

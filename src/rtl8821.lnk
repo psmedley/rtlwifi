@@ -21,6 +21,8 @@ import DOSOPEN                 DOSCALLS.70
 import DOSCLOSE                DOSCALLS.59
 import DOSWRITE                DOSCALLS.138
 import DOSDEVIOCTL             DOSCALLS.53
+import DOSREAD                 DOSCALLS.137
+import DOSCHGFILEPTR           DOSCALLS.58
 
 import KernBlock               KEE.30
 import KernWakeup              KEE.31

@@ -1,6 +1,6 @@
 # MAC32 build (branch `mac32`)
 
-This branch builds `RTL8821.OS2` as a pure 32-bit driver on the **MAC32** interface (draft 0.4 of the OS2TCPIP project;
+This branch builds `RTL8821.OS2` as a pure 32-bit driver on the **MAC32** interface (draft 0.6, interface 1.2, of the OS2TCPIP project;
 the interface header `src/os2/mac32.h` and the template header are under 0BSD, copy in `docs/mac32/`).
 
 **Status: builds and links with Open Watcom 2.0; not run on OS/2 hardware or against a MAC32 stack.** The host-side tests
@@ -25,11 +25,26 @@ arrive through `mac32_strategy`.
   called later; not associated/keyed answers `MAC32_NOLINK`.
 * The stack is only called at task time (defer, `poll`, an op or a GenMAC request).
 * `link(up)` means associated and keyed; the speed is nominal (433 / 150 / 72 / 54 Mbit/s).
+* `media` is `MAC32_MEDIA_WIFI`; OS2TCPIP 1.0.0.15/.16 refuse it (use 1.0.0.17), and it may be filled in as late as `open`.
 * The MAC address: `NETADDRESS` if set, else a placeholder until the eFuse is read; it can change only before `open`.
 
-## Not available in MAC32 1.0 (feedback for the spec)
+## Firmware (interface 1.2, OS2TCPIP 1.0.0.18; the test PROTMAN.OS2 of the firmware-test zip for 1.0.0.17)
 
-MSI, Resource Manager registration and a file service for the firmware (still `copy /b fw \DEV\WRND32$`).
+The driver names its file in `fw_name` (INIT, ring 0: `pci_find` decides AE or CE), the template reads it at ring 3 and
+hands it to PROTMAN, and `mac32_init` takes it with `file_get` into the same blob the old `copy /b` filled, then starts
+the adapter (so the MAC address is known before the stack binds) and gives the file back.
+
+Put the files in a folder `RTL8821` beside `RTL8821.OS2`:
+
+    C:\IBMCOM\MACS\RTL8821.OS2
+    C:\IBMCOM\MACS\RTL8821\RTL8821AE.FW     (28 KB)
+    C:\IBMCOM\MACS\RTL8821\RTL8821CE.FW     (136 KB)
+
+With a PROTMAN that has no `file_get` (1.0.0.17 final or older) the old way still works: `copy /b ... \DEV\WRND32$`.
+
+## Not available yet (feedback for the spec)
+
+MSI (`irq_attach_msi` exists in 1.1 but is not used here yet) and Resource Manager registration.
 
 ## Build
 

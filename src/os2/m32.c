@@ -35,6 +35,7 @@
 #define MAX_FRAME_SIZE 1514
 
 /* ---- the card -------------------------------------------------------------------------------------------- */
+static int  MAC32_CALL m32_fw_name(struct mac32 *m, unsigned i, char *name, unsigned len);
 static int  MAC32_CALL m32_open(struct mac32 *m);
 static void MAC32_CALL m32_close(struct mac32 *m);
 static int  MAC32_CALL m32_transmit(struct mac32 *m, const void *frame, unsigned len);
@@ -45,7 +46,8 @@ static const struct mac32_ops g_ops = {
 };
 
 struct mac32 MAC32_CALL mac32_card = {
-   sizeof(struct mac32), MAC32_VERSION, DRV_M32NAME, &g_ops
+   sizeof(struct mac32), MAC32_VERSION, DRV_M32NAME, &g_ops,
+   .fw_name = m32_fw_name
 };
 
 #define M     (&mac32_card)
@@ -499,6 +501,63 @@ static void MAC32_CALL m32_poll(struct mac32 *m)
    os_link_check();
 }
 
+/* ---- firmware: PROTMAN reads the files at INIT (MAC32 1.2), we take them in mac32_init ------------------------------ */
+/* The files sit in the folder RTL8821\\ beside RTL8821.OS2 (C:\\IBMCOM\\MACS\\RTL8821\\RTL8821AE.FW ...). Which one the
+ * card needs is found here, at INIT, from its PCI id; both names are given when the card cannot be told. */
+static const char fw_ae[] = "RTL8821\\RTL8821AE.FW";
+static const char fw_ce[] = "RTL8821\\RTL8821CE.FW";
+
+static int MAC32_CALL m32_fw_name(struct mac32 *m, unsigned i, char *name, unsigned len)
+{
+   const char *s;
+   unsigned    k;
+
+   (void)m;
+   if (i > 0)
+      return -1;
+   /* fw_name may use pci_find and pci_read, nothing that touches the card */
+   if (pci_find() == 0 && g_pci_dev == 0x8821)
+      s = fw_ae;
+   else
+      s = fw_ce;                                /* C821 / B821, and the unknown case: mac32_init reports it */
+   for (k = 0; k + 1 < len && s[k]; k++)
+      name[k] = s[k];
+   name[k] = 0;
+   return 0;
+}
+
+/* mac32_init: the file PROTMAN holds goes into the blob the hal reads (as the copy to \\DEV\\WRND32$ would); the
+ * file is given back. Returns 1 if the firmware is in. */
+static int take_firmware(void)
+{
+   const char *name = (g_pci_dev == 0x8821) ? fw_ae : fw_ce;
+   const void *p;
+   uint32_t    n = 0;
+   UCHAR       head[8];
+
+   if (!MAC32_HAS(M, file_get))
+      return 0;
+   p = SVC->file_get(M, name, &n);
+   if (!p || n < 64UL)
+      return 0;
+   rt_movmem(head, (void *)p, 8);
+   if (!hw_fw_is_mine(head, 8)) {
+      os_say(DRV_NAME ": the firmware file PROTMAN loaded is not for this chip; ignored.");
+      SVC->file_free(M, name);
+      return 0;
+   }
+   blob_reset(&g_fwblob);
+   if (blob_write_flat(&g_fwblob, (const UCHAR *)p, n)) {
+      os_say(DRV_NAME ": no memory for the firmware.");
+      blob_reset(&g_fwblob);
+      SVC->file_free(M, name);
+      return 0;
+   }
+   g_fwblob.done = 1;
+   SVC->file_free(M, name);
+   return 1;
+}
+
 /* ---- the card's setup: INITCOMPLETE ------------------------------------------------------------------------------------ */
 int MAC32_CALL mac32_init(struct mac32 *m, const char *args)
 {
@@ -554,7 +613,14 @@ int MAC32_CALL mac32_init(struct mac32 *m, const char *args)
       os_say(DRV_NAME ": MAC32 module " DRV_M32NAME "; GenMAC device WRND32$. Copy the firmware file to it at boot:");
       os_say(hw_fw_name());
    }
-   os_say(DRV_NAME ": ready; copy the firmware file to \\DEV\\WRND32$ (STARTUP.CMD).");
+   if (take_firmware()) {
+      os_say(DRV_NAME ": firmware loaded by PROTMAN; starting the adapter.");
+      nic_lock();
+      g_hw_failed = 0;
+      hw_up();
+      nic_unlock();
+   } else
+      os_say(DRV_NAME ": no firmware from PROTMAN; copy the firmware file to \\DEV\\WRND32$ (STARTUP.CMD).");
    g_ready = 1;
    return 0;
 }

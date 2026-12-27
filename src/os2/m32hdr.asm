@@ -44,6 +44,13 @@ RP_INIT_ARGS      equ 18
 
 MAC32_IOC_CAT     equ 81h
 MAC32_IOC_REGISTER equ 70h
+MAC32_IOC_FWNAME  equ 72h               ; firmware (interface 1.2): the template's own calls to MAC32$
+MAC32_IOC_FWBEGIN equ 73h
+MAC32_IOC_FWDATA  equ 74h
+MAC32_IOC_FWEND   equ 75h
+FW_NAMELEN        equ 128
+FW_PATHLEN        equ 260
+FW_PIECE          equ 16384
 
 OPEN_EXISTS       equ 00001h
 OPEN_MODE_RO      equ 00040h
@@ -87,6 +94,8 @@ CODE16 segment
         extrn   DOSCLOSE              : far
         extrn   DOSWRITE              : far
         extrn   DOSDEVIOCTL           : far
+        extrn   DOSREAD               : far
+        extrn   DOSCHGFILEPTR         : far
 CODE16 ends
 
 ; ===========================================================================================
@@ -94,7 +103,7 @@ CODE16 ends
 ; ===========================================================================================
 DATA16 segment
 
-        public  devhdr
+        public  devhdr, _end_of_data
 devhdr:
         dd      -1                      ; the only header
         dw      ATTR_DRV
@@ -119,6 +128,19 @@ m_refused       db      'MAC32$ refused the registration, rc '
 m_refused_len   equ     $ - m_refused
 m_rc            db      '0000', 13, 10
 argsbuf         db      128 dup (0)     ; the DEVICE= arguments
+fw_card         dd      ?               ; struct pm32_fwparm: the card
+fw_idx          dw      ?               ;  the file
+fw_len          dw      ?               ;  bytes, or an error
+fw_val          dd      ?               ;  size, or offset
+fw_hdev         dw      ?               ; MAC32$
+fw_hfile        dw      ?               ; the file
+fw_size         dd      ?
+fw_n            dw      ?               ; bytes read
+fw_dlen         dw      ?               ; the folder's length in fw_path
+_end_of_data    label   byte            ; what stays resident ends here: the firmware buffers below are INIT's
+fw_name         db      FW_NAMELEN dup (?)
+fw_path         db      FW_PATHLEN + FW_NAMELEN dup (?)
+fw_buf          db      FW_PIECE dup (?)
 
 DATA16 ends
 
@@ -192,6 +214,7 @@ strategy_entry endp
 init    proc near
         mov     word ptr rpsave, bx
         mov     word ptr rpsave+2, es
+        call    fw_folder
         push    es
         push    bx
         mov     si, es:[bx + RP_INIT_ARGS]      ; the DEVICE= line
@@ -261,6 +284,11 @@ init    proc near
         push    word ptr MAC32_IOC_CAT
         push    word ptr hfile
         call    DOSDEVIOCTL
+        or      ax, ax
+        jnz     short @@in_nofw                 ; refused (a PROTMAN before 1.2 still accepts: no files asked)
+        call    fw_load
+        xor     ax, ax                          ; whatever came of the files
+@@in_nofw:
         push    ax
         push    word ptr hfile
         call    DOSCLOSE
@@ -288,7 +316,7 @@ init    proc near
 @@in_ok:
         les     bx, dword ptr rpsave
         mov     word ptr es:[bx + RP_INIT_CODEEND], offset CODE16:__OffFinalCS16
-        mov     word ptr es:[bx + RP_INIT_DATAEND], offset DATA16:__OffFinalDS16
+        mov     word ptr es:[bx + RP_INIT_DATAEND], offset DATA16:_end_of_data
         mov     word ptr es:[bx + RP_STATUS], STDON
         ret
 
@@ -317,6 +345,194 @@ init    proc near
         mov     word ptr es:[bx + RP_STATUS], ST_QUIETFAIL
         ret
 init    endp
+
+
+;**************************************************************************
+; Function: fw_folder
+; Purpose : The folder of the driver's own file, from the DEVICE= line,
+;           into fw_path, with its last \ (or : without a folder).
+; Parameters: ES:BX - INIT's packet. All registers but AX kept.
+;**************************************************************************
+fw_folder proc near
+        push    es
+        push    bx
+        push    si
+        push    di
+        push    cx
+        mov     fw_dlen, 0
+        mov     si, es:[bx+18]
+        mov     ax, es:[bx+20]
+        or      ax, ax
+        jz      ff_out
+        mov     es, ax
+        mov     di, offset DATA16:fw_path
+        mov     cx, FW_PATHLEN - 1
+ff_next:
+        mov     al, es:[si]
+        cmp     al, ' '                 ; the end: NUL, blank, tab
+        jbe     ff_out
+        mov     [di], al
+        inc     si
+        inc     di
+        cmp     al, '\'
+        je      ff_mark
+        cmp     al, '/'
+        je      ff_mark
+        cmp     al, ':'
+        jne     ff_loop
+ff_mark:
+        mov     ax, di
+        sub     ax, offset DATA16:fw_path
+        mov     fw_dlen, ax
+ff_loop:
+        loop    ff_next
+ff_out: pop     cx
+        pop     di
+        pop     si
+        pop     bx
+        pop     es
+        ret
+fw_folder endp
+
+;**************************************************************************
+; Function: fw_ioctl
+; Purpose : One IOCtl of MAC32$ with the parameter fw_card.
+; Parameters: CX - the function; SI - the data's offset, 0: none.
+; Returns : AX - 0 or the error, flags set.
+;**************************************************************************
+fw_ioctl proc near
+        xor     ax, ax
+        or      si, si
+        jz      fi_nodat
+        mov     ax, ds
+fi_nodat:
+        push    ax                      ; DosDevIOCtl( data, &fw_card,
+        push    si                      ;   function, 81h, h )
+        push    seg DATA16
+        push    offset DATA16:fw_card
+        push    cx
+        push    word ptr MAC32_IOC_CAT
+        push    fw_hdev
+        call    DOSDEVIOCTL
+        or      ax, ax
+        ret
+fw_ioctl endp
+
+;**************************************************************************
+; Function: fw_seek
+; Purpose : DosChgFilePtr( fw_hfile, 0, CX, &fw_size ).
+; Parameters: CX - 0 from the start, 2 from the end.
+; Returns : AX - 0 or the error, flags set.
+;**************************************************************************
+fw_seek proc near
+        push    fw_hfile
+        push    word ptr 0
+        push    word ptr 0
+        push    cx
+        push    seg DATA16
+        push    offset DATA16:fw_size
+        call    DOSCHGFILEPTR
+        or      ax, ax
+        ret
+fw_seek endp
+
+;**************************************************************************
+; Function: fw_load
+; Purpose : Asks MAC32$ for the MAC's file names, one after the other, reads
+;           each file and hands it over. MAC32$ writes the log.
+; Notes   : A PROTMAN before MAC32 1.2 refuses the first call: no files.
+;**************************************************************************
+fw_load proc near
+        mov     eax, cardflat
+        mov     fw_card, eax
+        mov     ax, hfile
+        mov     fw_hdev, ax
+        mov     fw_idx, 0
+fl_next:
+        mov     fw_len, 0
+        mov     fw_val, 0
+        mov     cx, MAC32_IOC_FWNAME
+        mov     si, offset DATA16:fw_name
+        call    fw_ioctl
+        jnz     fl_done                 ; no more
+        cmp     fw_name, 0
+        je      fl_skip
+        mov     di, offset DATA16:fw_path      ; folder + name
+        add     di, fw_dlen
+        mov     si, offset DATA16:fw_name
+        mov     cx, FW_NAMELEN
+fl_copy:
+        mov     al, [si]
+        mov     [di], al
+        inc     si
+        inc     di
+        loop    fl_copy
+
+        push    seg DATA16                      ; DosOpen( path, &h, &action, 0,
+        push    offset DATA16:fw_path          ;   0, 1, 20A0h, 0 )
+        push    seg DATA16
+        push    offset DATA16:fw_hfile
+        push    seg DATA16
+        push    offset action
+        push    word ptr 0
+        push    word ptr 0
+        push    word ptr 0
+        push    word ptr 1              ; open if it exists
+        push    word ptr 20A0h          ; read, deny write, not inherited,
+        push    word ptr 0              ;  errors to us, no pop-up
+        push    word ptr 0
+        call    DOSOPEN
+        or      ax, ax
+        jnz     fl_end                  ; AX the error
+        mov     cx, 2                   ; its size
+        call    fw_seek
+        jnz     fl_close
+        mov     eax, fw_size
+        mov     fw_val, eax
+        xor     cx, cx
+        call    fw_seek
+        jnz     fl_close
+        mov     cx, MAC32_IOC_FWBEGIN
+        xor     si, si
+        call    fw_ioctl
+        jnz     fl_close                ; refused; the end is refused, too
+        mov     fw_val, 0
+fl_read:
+        push    fw_hfile                ; DosRead( h, buf, n, &n )
+        push    seg DATA16
+        push    offset DATA16:fw_buf
+        push    word ptr FW_PIECE
+        push    seg DATA16
+        push    offset DATA16:fw_n
+        call    DOSREAD
+        or      ax, ax
+        jnz     fl_close
+        mov     ax, fw_n
+        or      ax, ax
+        jz      fl_close                ; the end, AX 0
+        mov     fw_len, ax
+        mov     cx, MAC32_IOC_FWDATA
+        mov     si, offset DATA16:fw_buf
+        call    fw_ioctl
+        jnz     fl_close
+        movzx   eax, fw_n
+        add     fw_val, eax
+        jmp     fl_read
+fl_close:
+        push    ax
+        push    fw_hfile
+        call    DOSCLOSE
+        pop     ax
+fl_end: mov     fw_len, ax              ; 0 or the error
+        mov     cx, MAC32_IOC_FWEND
+        xor     si, si
+        call    fw_ioctl
+fl_skip:
+        inc     fw_idx
+        jmp     fl_next
+fl_done:
+        ret
+fw_load endp
 
 CODE16 ends
 
