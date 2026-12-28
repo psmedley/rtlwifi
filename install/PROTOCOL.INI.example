@@ -5,7 +5,7 @@
 [IBMLXCFG]
 
    TCPIP_NIF = TCPIP.NIF
-   RTLWIFI_NIF = RTLWIFI32.NIF
+   RTLWIFI_NIF = RTLWIF32.NIF
 
 [TCPIP_NIF]
 
@@ -16,7 +16,7 @@
 
    DriverName = WRND32$
 
-   ; Optional: override the adapter's MAC address. Normally not needed — RTLWIFI32.OS2 loads its firmware at boot
+   ; Optional: override the adapter's MAC address. Normally not needed — RTLWIF32.OS2 loads its firmware at boot
    ; and populates the card's real eFuse MAC before NETBIND.EXE binds TCPIP$. Only needed if booting with /NOFW
    ; or to override the factory MAC (RTWMAC.CMD can still populate this line).
    ; NETADDRESS = "000000000000"

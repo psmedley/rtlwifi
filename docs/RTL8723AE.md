@@ -1,7 +1,7 @@
 # RTL8723AE back end (src/r8723/)
 
 The RTL8723AE (PCI `10EC:8723`) is a 2.4 GHz 1x1 802.11b/g/n + Bluetooth combo PCIe adapter from the RTL8192C/8723A
-generation (`rtlwifi` in Linux). It is linked into `RTLWIFI32.OS2` and selected at run time via `src/rtl_mux.c`
+generation (`rtlwifi` in Linux). It is linked into `RTLWIF32.OS2` and selected at run time via `src/rtl_mux.c`
 (`g_r8723_ops` behind `wlan/hw.h`).
 
 ## 1. Key differences from RTL8821AE (`src/rtw/`)

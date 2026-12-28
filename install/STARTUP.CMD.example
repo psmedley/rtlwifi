@@ -1,8 +1,8 @@
 rem MAC32 build: with OS2TCPIP 1.0.0.18 (PROTMAN loads the firmware) NO lines are needed; put the .FW files in
-rem \IBMCOM\MACS\RTLWIFI\ beside RTLWIFI32.OS2. The lines below are the fallback for an older PROTMAN.
+rem \IBMCOM\MACS\RTLWIFI\ beside RTLWIF32.OS2. The lines below are the fallback for an older PROTMAN.
 @echo off
-rem Optional fallback STARTUP.CMD lines for RTLWIFI32.OS2 (unified Realtek PCIe WiFi driver).
-rem By default (/F3), RTLWIFI32.OS2 loads its firmware directly from \IBMCOM\MACS\RTLWIFI\ at boot and
+rem Optional fallback STARTUP.CMD lines for RTLWIF32.OS2 (unified Realtek PCIe WiFi driver).
+rem By default (/F3), RTLWIF32.OS2 loads its firmware directly from \IBMCOM\MACS\RTLWIFI\ at boot and
 rem brings up the adapter before NETBIND.EXE, so these lines are NOT required unless you boot
 rem with /NOFW (/F0) or keep your firmware outside \IBMCOM\MACS\RTLWIFI\.
 rem   RTL8723AE (PCI 10EC:8723, A-cut):   RTL8723A.FW  (rtlwifi/rtl8723fw.bin, 12 KB)

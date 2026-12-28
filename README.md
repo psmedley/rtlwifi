@@ -1,8 +1,8 @@
-# RTLWIFI32 - Realtek PCIe WiFi for OS/2 and ArcaOS
+# RTLWIF32 - Realtek PCIe WiFi for OS/2 and ArcaOS
 
 > Branch `mac32`: a pure 32-bit build on the MAC32 interface instead of NDIS; see [docs/MAC32.md](docs/MAC32.md). Experimental and untested on hardware.
 
-One native mixed 16/32-bit OS/2 physical device driver (`RTLWIFI32.OS2`) supporting six Realtek PCI Express WiFi chipset families (mini PCIe and M.2 cards):
+One native mixed 16/32-bit OS/2 physical device driver (`RTLWIF32.OS2`) supporting six Realtek PCI Express WiFi chipset families (mini PCIe and M.2 cards):
 
 | Adapter | PCI id | Band / PHY | Firmware | Back end | Status |
 |---|---|---|---|---|---|
@@ -54,7 +54,7 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 
 ## Install
 
-1. Copy `bin\RTLWIFI32.OS2` and `bin\RTLWIFI32.NIF` to `C:\IBMCOM\MACS`, 
+1. Copy `bin\RTLWIF32.OS2` and `bin\RTLWIF32.NIF` to `C:\IBMCOM\MACS`, 
 2. Copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI`:
    * RTL8191SE / RTL8192SE: `bin\firmware\RTL8192S.FW`
    * RTL8723AE: `bin\firmware\RTL8723A.FW` and `bin\firmware\RTL8723B.FW`
@@ -87,11 +87,11 @@ Firmware, all Realtek's from linux-firmware (the files Linux loads for these chi
 The driver prints its findings at boot without `/V` (silence them with `/Q`):
 
 ```
-RTLWIFI32: found 10EC:8852 bus 03 dev 00 fn 0 IRQ 0B registers at F7D00000
-RTLWIFI32: ready; firmware loaded at boot (hardware bring-up at INITCOMPLETE).
+RTLWIF32: found 10EC:8852 bus 03 dev 00 fn 0 IRQ 0B registers at F7D00000
+RTLWIF32: ready; firmware loaded at boot (hardware bring-up at INITCOMPLETE).
 ```
 
-* **No `RTLWIFI32:` line at all**: the driver was not loaded or did not get as far as printing. Check the `DEVICE=` line (full path) and that it comes after `PROTMAN.OS2` and the other NDIS lines. `/B` makes the driver beep the number of the step it reached (n short beeps, a pause, again) - the last group counted is where it stopped; `/S1` ... `/S9` end the start-up after that step (to find a step that hangs the boot).
+* **No `RTLWIF32:` line at all**: the driver was not loaded or did not get as far as printing. Check the `DEVICE=` line (full path) and that it comes after `PROTMAN.OS2` and the other NDIS lines. `/B` makes the driver beep the number of the step it reached (n short beeps, a pause, again) - the last group counted is where it stopped; `/S1` ... `/S9` end the start-up after that step (to find a step that hangs the boot).
 * **"no supported Realtek adapter found"**: OS/2 does not see a supported card (`pci.exe` / Hardware Manager will confirm the PCI ID).
 * **Loaded, but `STATE=0000 DOWN` and `FWFILE ... missing` after the STARTUP.CMD copy**: the firmware was not accepted. The `WRITE` line of `copy \DEV\WRND32$ con` says why: `head=` is the first four bytes of what was written (`9281` = 8191SE/8192SE, `0123` = 8723A A-cut, `0223` = 8723A B-cut, `0121` = 8821AE, `2188` = 8821CE, `2288` = 8822CE, `FF..` = 8852AE multi-FW container), `kind=1` is matching firmware, `kind=2` is firmware for another chipset/cut (ignored), `kind=3` is text, `err=1 rc=2` means no memory for it. No `WRITE streams=0001` at all means the copy never reached the driver.
 * **Joins, then drops**: the `EV` lines of the status text are a log of the link (time in ms, code, argument; the codes are in `src/wlan/wlan.h`): who asked to leave (the host, the AP with its reason code, or the driver's own beacon timeout) and what happened before. Send the whole status text taken right after a drop.
@@ -169,7 +169,7 @@ src/rtw/       RTL8821AE back end (g_rtw_ops)
 src/rtw88/     RTL8821CE (g_r88_ops) and RTL8822CE (g_r8822c_ops) back ends
 src/rtw89/     RTL8852AE back end (g_r89_ops)
 install/       PROTOCOL.INI.example, STARTUP.CMD.example, RTWMAC.CMD
-bin/           RTLWIFI32.OS2, RTLWIFI32.NIF
+bin/           RTLWIF32.OS2, RTLWIF32.NIF
 bin/firmware/  RTL8192S.FW, RTL8723A.FW, RTL8723B.FW, RTL8821AE.FW, RTL8821CE.FW, RTL8822CE.FW, RTL8852AE.FW, firmware licence
 docs/          ARCHITECTURE.md, RTL8723AE.md, RTL8821CE.md, RTL8852AE.md
 tests/         Host tests (wlan/sta.c LLC + BA reorder, rtw89 firmware container parser)

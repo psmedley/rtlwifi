@@ -6,5 +6,5 @@ DriverName = WRND32$
 Xports = NETBEUI, LANDD
 
 [File]
-Name = RTLWIFI32.OS2
+Name = RTLWIF32.OS2
 Path = IBMCOM\MACS

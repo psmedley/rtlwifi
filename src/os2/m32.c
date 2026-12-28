@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * m32.c - the MAC32 face of RTLWIFI32.OS2: the pure 32-bit build.
+ * m32.c - the MAC32 face of RTLWIF32.OS2: the pure 32-bit build.
  *
  * MAC32 (draft 0.4, OS2TCPIP project, mac32.h under 0BSD) replaces the NDIS 2.0.1 MAC layer (ndis.c, ndis16.asm,
  * startup16.asm, rt32.asm and their 16:16 tables, thunks and GDT selectors). The stack calls the MAC's chip
@@ -10,7 +10,7 @@
  * with \DEV\MAC32$); it hands every request to mac32_init / mac32_strategy below as a flat call.
  *
  * Life of the driver:
- *   DEVICE=RTLWIFI32.OS2 /V  -> m32hdr INIT registers mac32_card with \DEV\MAC32$ (PROTMAN.OS2 of OS2TCPIP 1.0.0.15+)
+ *   DEVICE=RTLWIF32.OS2 /V  -> m32hdr INIT registers mac32_card with \DEV\MAC32$ (PROTMAN.OS2 of OS2TCPIP 1.0.0.15+)
  *   INITCOMPLETE           -> mac32_init: segments locked, PROTOCOL.INI read (svc->ini_get), DMA chunks, PCI search,
  *                             the interrupt and the deferred service attached, the (placeholder) MAC address set
  *   STARTUP.CMD            -> copy /b firmware \DEV\WRND32$ : mac32_strategy WRITE -> blob; hw_up brings the chip up

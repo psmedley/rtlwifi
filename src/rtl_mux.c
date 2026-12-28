@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
  * rtl_mux.c - Runtime chipset dispatcher unifying all Realtek PCIe WiFi back ends
- * into a single RTLWIFI32.OS2 driver binary.
+ * into a single RTLWIF32.OS2 driver binary.
  *
  * At INIT, pci_find() probes each PCI function through hw_pci_match():
  *   - 10EC:8821        -> g_rtw_ops    (RTL8821AE, rtlwifi back end, src/rtw/)

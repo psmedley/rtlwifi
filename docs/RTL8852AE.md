@@ -1,7 +1,7 @@
 # RTL8852AE back end (src/rtw89/)
 
 The RTL8852AE (PCI `10EC:8852`, `10EC:A85A`) is a dual-band 2x2 WiFi 6 (802.11ax) + Bluetooth PCIe adapter driven by
-Linux **rtw89**. It is linked into `RTLWIFI32.OS2` and selected at run time via `src/rtl_mux.c` (`g_r89_ops` behind
+Linux **rtw89**. It is linked into `RTLWIF32.OS2` and selected at run time via `src/rtl_mux.c` (`g_r89_ops` behind
 `wlan/hw.h`).
 
 Because `wlan/sta.c` is an 802.11a/b/g/n/ac station, the RTL8852AE currently associates as 802.11ac (VHT up to 80 MHz
