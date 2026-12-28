@@ -302,7 +302,7 @@ static void build_status(void)
    for (i = 0; i < 6; i++) { ph(g_hw_mac[i], 2); if (i < 5) ps(":"); }
    nl();
    ps("NETS="); ph(g_nnet, 4); ps(" IRQS="); ph(g_irq_count, 4); ps(" SPUR="); ph(g_irq_spurious, 4);
-   ps(" HOOK="); ph(g_hook_runs, 4); ps(" IRQHOOKED="); ph(g_irq_hooked, 1);
+   ps(" HOOK="); ph(g_hook_runs, 4); ps(" IRQHOOKED="); ph(g_irq_hooked, 1); ps(" MSI="); ph(g_msi, 1); ps("/"); ph((USHORT)g_msi_rc, 4);
    ps(" BARWIN="); ph(g_nbarsel, 2); ps(" (MSI and Resource Manager registration: not in MAC32 1.0; shared legacy IRQ)"); nl();
    ps("IOCTLS="); ph(g_ioctl_n, 4); ps(" OTHER="); ph(g_bad_n, 4); ps(" LASTOTHER(cat/func)="); ph(g_bad_cf, 4);
    nl();

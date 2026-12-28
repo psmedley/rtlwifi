@@ -10,10 +10,11 @@ A pure 32-bit build on the MAC32 interface (draft 0.4, OS2TCPIP project; see `do
 * PCI configuration, BAR mapping, the shared interrupt, the deferred service and the DMA pool go through the MAC32
   services (`pci.c`, `mem.c`). Receive and transmit use `rx_get/rx_put/rx_deliver`, `transmit` and `tx_ready`;
   link state is reported with `svc->link` (up = associated and keyed).
-* PROTOCOL.INI keywords are read through `svc->ini_get`. MSI and Resource Manager registration are dropped (no MAC32 1.0
-  service); `MSI` and `RM` are ignored. `/W`, `/S` and `/AA` boot switches do nothing; messages go to the MAC32 log.
+* PROTOCOL.INI keywords are read through `svc->ini_get`. Resource Manager registration is dropped (no MAC32
+  service); `RM` is ignored. `/W`, `/S` and `/AA` boot switches do nothing; messages go to the MAC32 log.
 * Interface 1.2 (draft 0.6): firmware is loaded by PROTMAN (`fw_name` / `file_get`, template `MAC32_FIRMWARE`), from
   `RTL8821\RTL8821AE.FW` / `RTL8821CE.FW` beside the driver; the `copy \DEV\WRND32$` way stays as a fallback.
+* MSI through `irq_attach_msi` with the legacy line as fallback; `MSI = 0` turns it off.
 * Needs OS2TCPIP 1.0.0.17 or later (1.0.0.15/.16 refuse a Wi-Fi card); firmware loading needs the 1.0.0.18 PROTMAN or the test one. The `main` branch NDIS build is unchanged.
 
 ## 0.0.16 "dev" (2026-12-04)

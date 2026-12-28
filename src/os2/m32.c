@@ -251,6 +251,7 @@ static void read_ini(void)
    char   c;
    ULONG  w;
 
+   g_msi_want = (USHORT)(ini_num("MSI", 1UL) == 0 ? 0 : 1);
    w = ini_num("MAXWIDTH", 80UL);
    g_maxw = (UCHAR)(w >= 80 ? 2 : (w >= 40 ? 1 : 0));
    g_ampdu = (UCHAR)(ini_num("AMPDU", 1UL) == 0 ? 0 : 1);
@@ -597,6 +598,8 @@ int MAC32_CALL mac32_init(struct mac32 *m, const char *args)
       os_say(DRV_NAME ": warning - the deferred service could not be added.");
    else if (irq_hook())
       os_say(DRV_NAME ": warning - the interrupt could not be attached (the chip is polled).");
+   else
+      os_say(g_msi ? DRV_NAME ": interrupt: MSI (a vector of its own)." : DRV_NAME ": interrupt: the shared legacy line.");
    os_default_mac();                            /* the placeholder, unless PROTOCOL.INI has NETADDRESS */
    if (g_cfgmac)
       set_card_addr(g_mymac);

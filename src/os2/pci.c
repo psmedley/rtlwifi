@@ -308,11 +308,24 @@ static int MAC32_CALL irq_fn(struct mac32 *m)
    return 1;
 }
 
-/* ---- Interrupt line (svc->irq_attach, shared legacy interrupt) ----------------------- */
+/* ---- Interrupt: MSI (svc->irq_attach_msi, MAC32 1.1) with the legacy line as the way out ------------------ */
+USHORT g_msi_want = 1;                          /* PROTOCOL.INI MSI = 0 turns MSI off */
+USHORT g_msi;                                   /* 1 = the card is on its own message vector                  */
+short  g_msi_rc = 99;                           /* the last irq_attach_msi result (99: not tried)               */
+
 int irq_hook(void)
 {
    if (g_irq_hooked)
       return 0;
+   /* The chip is masked here (hw_irq answers 0 until the radio is up), as MAC32 asks before the attach. */
+   if (g_msi_want && MAC32_HAS(M, irq_attach_msi)) {
+      g_msi_rc = (short)SVC->irq_attach_msi(M, g_loc, irq_fn);
+      if (g_msi_rc == 0) {
+         g_msi = 1;
+         g_irq_hooked = 1;
+         return 0;
+      }                                         /* -1: no MSI for this card or system: the line, below */
+   }
    if (g_pci_irq == 0 || g_pci_irq == 0xFF)
       return -1;
    if (SVC->irq_attach(M, g_pci_irq, irq_fn) != 0)
@@ -326,5 +339,6 @@ void irq_unhook(void)
    if (g_irq_hooked) {
       SVC->irq_detach(M);
       g_irq_hooked = 0;
+      g_msi = 0;
    }
 }

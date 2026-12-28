@@ -44,7 +44,9 @@ With a PROTMAN that has no `file_get` (1.0.0.17 final or older) the old way stil
 
 ## Not available yet (feedback for the spec)
 
-MSI (`irq_attach_msi` exists in 1.1 but is not used here yet) and Resource Manager registration.
+Resource Manager registration.
+
+MSI: `irq_hook` first tries `irq_attach_msi` (interface 1.1, `MAC32_HAS`-checked), and on `-1` or an older PROTMAN falls back to `irq_attach` on the PCI line. PROTOCOL.INI `MSI = 0` forces the line. The status text shows `MSI=<on>/<rc>`. Not run on hardware (the first 7265 report says the vector delivers; a second attach after `irq_detach` is untried).
 
 ## Build
 

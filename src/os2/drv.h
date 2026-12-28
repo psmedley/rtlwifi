@@ -78,6 +78,8 @@ UCHAR  mmio_rd8(ULONG off);
 void   mmio_wr8(ULONG off, UCHAR v);
 USHORT mmio_rd16(ULONG off);
 void   mmio_wr16(ULONG off, USHORT v);
+extern USHORT g_msi_want, g_msi;
+extern short  g_msi_rc;
 int    irq_hook(void);
 void   irq_unhook(void);
 void   hook_arm(void);
