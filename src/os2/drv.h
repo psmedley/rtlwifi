@@ -13,7 +13,7 @@
 #define DRV_BUILD       "MAC32 32-bit"
 #define DRV_NIF         "RTLWIFI_NIF"
 #define DRV_NIF_LC      "rtlwifi_nif"
-#define DRV_NIF_FILE    "RTLWIFI.NIF"
+#define DRV_NIF_FILE    "RTLWIFI32.NIF"
 #define DRV_DESC        "Realtek PCIe WLAN (OS/2 native)"
 #define DRV_M32NAME     "WRND32$"                /* the MAC32 module name = DRIVERNAME in PROTOCOL.INI */
 
