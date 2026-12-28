@@ -504,7 +504,7 @@ static void MAC32_CALL m32_poll(struct mac32 *m)
 
 /* ---- firmware: PROTMAN reads the files at INIT (MAC32 1.2), we take them in mac32_init ------------------------------ */
 /* The back end names its files (hw_boot_fw_files): alt 0 = one file; 1 = the second only if the first did not come; 2 = both
- * (slot 1 and slot 2). They sit in a folder RTLWIFI32\ beside the driver (C:\IBMCOM\MACS\RTLWIFI32\RTL8821AE.FW ...). fw_name runs
+ * (slot 1 and slot 2). They sit in a folder RTLWIFI\ beside the driver (C:\IBMCOM\MACS\RTLWIFI\RTL8821AE.FW ...). fw_name runs
  * at INIT: pci_find has the back end chosen, nothing touches the card. */
 static char   g_fwn1[64], g_fwn2[64];
 static USHORT g_fw_alt;
@@ -523,7 +523,7 @@ void boot_irq_finish(void) { }                  /* the interrupt is attached in 
 
 static void fw_set(char *dst, const char *f)
 {
-   static const char pfx[] = "RTLWIFI32\\";
+   static const char pfx[] = "RTLWIFI\\";
    unsigned i = 0, j = 0;
 
    while (pfx[j] && i < 62)

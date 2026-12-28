@@ -55,7 +55,7 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 ## Install
 
 1. Copy `bin\RTLWIFI32.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, 
-2. Copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI32`:
+2. Copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI`:
    * RTL8191SE / RTL8192SE: `bin\firmware\RTL8192S.FW`
    * RTL8723AE: `bin\firmware\RTL8723A.FW` and `bin\firmware\RTL8723B.FW`
    * RTL8821AE: `bin\firmware\RTL8821AE.FW`
@@ -67,10 +67,10 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
    `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
 
 **Boot-time firmware switches (`CONFIG.SYS` `DEVICE=` line):**
-* Default (`/F3` or `/F`): loads the card's firmware from `\IBMCOM\MACS\RTLWIFI32\` during `CMD_INIT` and brings up the hardware (including MSI/IRQ and real eFuse MAC) during `CMD_INITCOMPLETE`, before `NETBIND.EXE`.
+* Default (`/F3` or `/F`): loads the card's firmware from `\IBMCOM\MACS\RTLWIFI\` during `CMD_INIT` and brings up the hardware (including MSI/IRQ and real eFuse MAC) during `CMD_INITCOMPLETE`, before `NETBIND.EXE`.
 * `/F2`: loads firmware at `CMD_INIT` and brings up hardware polled at `CMD_INITCOMPLETE`, deferring context hook + MSI/IRQ attach until the first post-boot `\DEV\WRND32$` access.
 * `/F1`: loads firmware at `CMD_INIT` only (hardware bring-up deferred until first `\DEV\WRND32$` request).
-* `/NOFW` (or `/F0`): disables boot-time firmware loading; falls back to copying the `.FW` file to `\DEV\WRND32$` in `STARTUP.CMD` (see `install\STARTUP.CMD.example`; if firmware is missing from `\IBMCOM\MACS\RTLWIFI32\` at boot, the driver also falls back gracefully without failing to load).
+* `/NOFW` (or `/F0`): disables boot-time firmware loading; falls back to copying the `.FW` file to `\DEV\WRND32$` in `STARTUP.CMD` (see `install\STARTUP.CMD.example`; if firmware is missing from `\IBMCOM\MACS\RTLWIFI\` at boot, the driver also falls back gracefully without failing to load).
 
 Firmware, all Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under `bin\firmware\LICENCE.rtlwifi_firmware.txt`:
 

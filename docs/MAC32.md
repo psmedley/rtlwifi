@@ -35,10 +35,10 @@ hands it to PROTMAN, and `mac32_init` takes it with `file_get` into the same blo
 the adapter (so the MAC address is known before the stack binds) and gives the file back.
 
 The back end names its files (`hw_boot_fw_files`; the same names the 16-bit build read at boot). Put them in a folder
-`RTLWIFI32` beside `RTLWIFI32.OS2`:
+`RTLWIFI` beside `RTLWIFI32.OS2`:
 
     C:\IBMCOM\MACS\RTLWIFI32.OS2
-    C:\IBMCOM\MACS\RTLWIFI32\RTL8821AE.FW (or RTL8821AU.FW), RTL8821CE.FW, RTL8822CE.FW, RTL8723A.FW + RTL8723B.FW,
+    C:\IBMCOM\MACS\RTLWIFI\RTL8821AE.FW (or RTL8821AU.FW), RTL8821CE.FW, RTL8822CE.FW, RTL8723A.FW + RTL8723B.FW,
                               RTL8852AE.FW, the RTL8192SE file ...
 
 Mode 0: one file. Mode 1: the second only if the first did not come (`fw_name` asks `file_get` before naming it).
