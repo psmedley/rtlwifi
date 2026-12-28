@@ -747,14 +747,14 @@ unsigned MAC32_CALL mac32_strategy(struct mac32 *m, void *rpv)
 /* ---- called by m32hdr.asm (the thunk to the flat stack) ------------------------------------------------------------------ */
 ULONG __cdecl m32_enter(ULONG fn, ULONG a1)
 {
-   if (fn == 1) {                               /* INITCOMPLETE: a1 = 16:16 pointer to the DEVICE= arguments */
-      int rc = mac32_init(M, (const char *)KernSelToFlat(a1));
+   if (fn == 1) {                               /* INITCOMPLETE: a1 = flat pointer to the DEVICE= arguments (DevHlp VirtToLin in m32hdr.asm) */
+      int rc = mac32_init(M, (const char *)a1);
 
       if (rc && SVC && SVC->unregister)
          SVC->unregister(M);
       return (ULONG)rc;
    }
-   return (ULONG)mac32_strategy(M, (void *)KernSelToFlat(a1));
+   return (ULONG)mac32_strategy(M, (void *)a1);
 }
 
 /* ---- for the status text ----------------------------------------------------------------------------------------------------- */

@@ -114,6 +114,7 @@ devhdr:
         dw      CAP_DRV
         dw      0
 
+devhlp         dd      0               ; the DevHlp entry (INIT's packet)
 rpsave          dd      0               ; INIT's packet: the DOS calls may change ES and BX
 initok          dw      0               ; 1 once mac32_init returned 0
 cardflat        dd      offset FLAT:_mac32_card   ; the IOCtl's parameter (flat)
@@ -170,10 +171,16 @@ strategy_entry proc far
         je      @@st_initc
         cmp     word ptr initok, 0      ; no card: the MAC is not asked
         je      @@st_gen
-        mov     ax, es                  ; any other request: the 16:16 pointer; flat in C
-        shl     eax, 16
-        mov     ax, bx
-        mov     edx, 2                  ; mac32_strategy
+        push    es                      ; any other request: DevHlp VirtToLin gives the flat packet
+        push    bx
+        mov     ax, es
+        movzx   esi, bx
+        mov     dl, 5Bh
+        call    dword ptr [devhlp]
+        pop     bx
+        pop     es
+        jc      short @@st_gen
+        mov     edx, 2                  ; mac32_strategy( flat rp )
         call    far ptr FLAT:M32_ENTRY_
         mov     word ptr es:[bx + RP_STATUS], ax
         jmp     short @@st_out
@@ -183,11 +190,16 @@ strategy_entry proc far
         jmp     short @@st_out
 
 @@st_initc:
-        mov     eax, offset DATA16:argsbuf
-        mov     dx, DATA16
-        shl     edx, 16
-        or      eax, edx                ; 16:16 pointer to the arguments; flat in C
-        mov     edx, 1                  ; mac32_init
+        push    es                      ; the arguments, flat: DevHlp VirtToLin
+        push    bx
+        mov     ax, ds
+        movzx   esi, word ptr offset DATA16:argsbuf
+        mov     dl, 5Bh
+        call    dword ptr [devhlp]
+        pop     bx
+        pop     es
+        jc      short @@st_ic1          ; no flat address: no card
+        mov     edx, 1                  ; mac32_init( flat args )
         call    far ptr FLAT:M32_ENTRY_
         or      eax, eax
         jnz     short @@st_ic1
@@ -214,6 +226,8 @@ strategy_entry endp
 init    proc near
         mov     word ptr rpsave, bx
         mov     word ptr rpsave+2, es
+        mov     eax, es:[bx + RP_INIT_DEVHLP]
+        mov     devhlp, eax
         call    fw_folder
         push    es
         push    bx
