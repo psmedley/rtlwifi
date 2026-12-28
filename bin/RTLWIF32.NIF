@@ -1,6 +1,6 @@
-[RTLWIFI]
+[RTLWIF32]
 Type = NDIS
-Title = "Realtek PCIe WLAN (OS/2 native)"
+Title = "Realtek PCIe WLAN (OS/2 native, MAC32)"
 Version = 0.1
 DriverName = WRND32$
 Xports = NETBEUI, LANDD
