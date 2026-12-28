@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * drv.h - OS/2 services shared by every module of the mixed 16/32-bit Realtek WiFi driver (RTLWIFI.OS2).
+ * drv.h - OS/2 services shared by every module of the mixed 16/32-bit Realtek WiFi driver (RTLWIFI32.OS2).
  */
 #ifndef DRV_H
 #define DRV_H
 
 #include "os2dd.h"
 
-#define DRV_NAME        "RTLWIFI"
+#define DRV_NAME        "RTLWIFI32"
 #define DRV_CHIP        "Realtek PCIe WiFi (RTL8191SE/8192SE / RTL8723AE / RTL8821AE / RTL8821CE / RTL8822CE / RTL8852AE)"
 #define DRV_VERSION     "0.1.0-mac32"
 #define DRV_BUILD       "MAC32 32-bit"

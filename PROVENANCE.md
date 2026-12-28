@@ -38,5 +38,5 @@ Realtek licensed "GPL-2.0 OR BSD-3-Clause"; both are used here under the GPL-2.0
 ## Not linked
 
 No IBM DDK library or header; the only run-time imports are `DOS32FLATDS`, `DosOpen`, `DosClose`, `DosRead`, `DosWrite`,
-and `DosDevIOCtl` from `DOSCALLS` plus KEE32 ordinals from `KEE` (declared directly in `src/rtlwifi.lnk`). No Open
+and `DosDevIOCtl` from `DOSCALLS` plus KEE32 ordinals from `KEE` (declared directly in `src/rtlwifi32.lnk`). No Open
 Watcom run-time code is in the binary (`-zl`, `nodefaultlibs`).

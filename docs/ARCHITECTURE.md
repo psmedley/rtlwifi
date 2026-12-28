@@ -1,9 +1,9 @@
-# Architecture - RTLWIFI (RTL8723AE / RTL8821AE / RTL8821CE / RTL8852AE) for OS/2
+# Architecture - RTLWIFI32 (RTL8723AE / RTL8821AE / RTL8821CE / RTL8852AE) for OS/2
 
-This page describes the unified mixed 16/32-bit driver architecture (`RTLWIFI.OS2`) and the RTL8821AE back end
+This page describes the unified mixed 16/32-bit driver architecture (`RTLWIFI32.OS2`) and the RTL8821AE back end
 (`src/rtw/`) in detail. The other three back ends have their own pages:
 [RTL8723AE.md](RTL8723AE.md), [RTL8821CE.md](RTL8821CE.md), and [RTL8852AE.md](RTL8852AE.md). All four back ends
-are linked into the single `RTLWIFI.OS2` binary and selected at run time in `src/rtl_mux.c` according to the PCI
+are linked into the single `RTLWIFI32.OS2` binary and selected at run time in `src/rtl_mux.c` according to the PCI
 device ID found at INIT (`10EC:8723` -> `g_r8723_ops`; `10EC:8821` -> `g_rtw_ops`; `10EC:C821` / `10EC:B821` ->
 `g_r88_ops`; `10EC:8852` / `10EC:A85A` -> `g_r89_ops`).
 

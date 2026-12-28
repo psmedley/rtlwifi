@@ -4,7 +4,7 @@
 # Native build on OS/2 / ArcaOS:  build.cmd
 #
 # One driver binary comes out of this tree:
-#   RTLWIFI.OS2   Unified Realtek PCIe WiFi driver:
+#   RTLWIFI32.OS2   Unified Realtek PCIe WiFi driver:
 #                 RTL8821AE (PCI 10EC:8821,       back end rtw/)
 #                 RTL8821CE (PCI 10EC:C821/B821,  back end rtw88/)
 #                 RTL8822CE (PCI 10EC:C822/C82F,  back end rtw88/)
@@ -28,10 +28,10 @@ HDRS   = os2/kee.h os2/drv.h os2/os2dd.h os2/mac32.h wlan/hw.h wlan/wlan.h
 
 OBJS   = $(addprefix obj/,$(addsuffix .obj,$(ASM) $(OS2C) $(WLANC) $(MUXC) $(RTWC) $(R88C) $(R8723C) $(R8192SC) $(R89C)))
 
-all: RTLWIFI.OS2
+all: RTLWIFI32.OS2
 
-RTLWIFI.OS2: obj $(OBJS) rtlwifi.lnk
-	wlink @rtlwifi.lnk
+RTLWIFI32.OS2: obj $(OBJS) rtlwifi32.lnk
+	wlink @rtlwifi32.lnk
 
 obj:
 	mkdir -p obj
@@ -64,6 +64,6 @@ obj/%.obj: rtw89/%.c $(HDRS) rtw89/r89.h
 	wcc386 $(CFLAGS) -i=rtw89 -fo=$@ $<
 
 clean:
-	rm -rf obj RTLWIFI.OS2 RTLWIFI.map RTL8821.OS2 RTL8821.map
+	rm -rf obj RTLWIFI32.OS2 RTLWIFI32.map RTL8821.OS2 RTL8821.map
 
 .PHONY: all clean

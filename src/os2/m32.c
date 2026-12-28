@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * m32.c - the MAC32 face of RTLWIFI.OS2: the pure 32-bit build.
+ * m32.c - the MAC32 face of RTLWIFI32.OS2: the pure 32-bit build.
  *
  * MAC32 (draft 0.4, OS2TCPIP project, mac32.h under 0BSD) replaces the NDIS 2.0.1 MAC layer (ndis.c, ndis16.asm,
  * startup16.asm, rt32.asm and their 16:16 tables, thunks and GDT selectors). The stack calls the MAC's chip
@@ -10,7 +10,7 @@
  * with \DEV\MAC32$); it hands every request to mac32_init / mac32_strategy below as a flat call.
  *
  * Life of the driver:
- *   DEVICE=RTLWIFI.OS2 /V  -> m32hdr INIT registers mac32_card with \DEV\MAC32$ (PROTMAN.OS2 of OS2TCPIP 1.0.0.15+)
+ *   DEVICE=RTLWIFI32.OS2 /V  -> m32hdr INIT registers mac32_card with \DEV\MAC32$ (PROTMAN.OS2 of OS2TCPIP 1.0.0.15+)
  *   INITCOMPLETE           -> mac32_init: segments locked, PROTOCOL.INI read (svc->ini_get), DMA chunks, PCI search,
  *                             the interrupt and the deferred service attached, the (placeholder) MAC address set
  *   STARTUP.CMD            -> copy /b firmware \DEV\WRND32$ : mac32_strategy WRITE -> blob; hw_up brings the chip up
@@ -504,10 +504,11 @@ static void MAC32_CALL m32_poll(struct mac32 *m)
 
 /* ---- firmware: PROTMAN reads the files at INIT (MAC32 1.2), we take them in mac32_init ------------------------------ */
 /* The back end names its files (hw_boot_fw_files): alt 0 = one file; 1 = the second only if the first did not come; 2 = both
- * (slot 1 and slot 2). They sit in a folder RTLWIFI\ beside the driver (C:\IBMCOM\MACS\RTLWIFI\RTL8821AE.FW ...). fw_name runs
+ * (slot 1 and slot 2). They sit in a folder RTLWIFI32\ beside the driver (C:\IBMCOM\MACS\RTLWIFI32\RTL8821AE.FW ...). fw_name runs
  * at INIT: pci_find has the back end chosen, nothing touches the card. */
 static char   g_fwn1[64], g_fwn2[64];
 static USHORT g_fw_alt;
+static UCHAR  g_fwn2_set;                       /* the back end named a second file */
 
 /* The boot-firmware state the status text shows (what the 16-bit build kept in INIT's data). */
 USHORT g_opt_f = 3;                             /* the firmware comes at boot (MAC32: always) */
@@ -522,7 +523,7 @@ void boot_irq_finish(void) { }                  /* the interrupt is attached in 
 
 static void fw_set(char *dst, const char *f)
 {
-   static const char pfx[] = "RTLWIFI\\";
+   static const char pfx[] = "RTLWIFI32\\";
    unsigned i = 0, j = 0;
 
    while (pfx[j] && i < 62)
@@ -543,6 +544,7 @@ static int fw_names(void)
       return -1;
    fw_set(g_fwn1, f1);
    fw_set(g_fwn2, f2);
+   g_fwn2_set = (UCHAR)(f2 && *f2);
    return 0;
 }
 
@@ -555,7 +557,7 @@ static int MAC32_CALL m32_fw_name(struct mac32 *m, unsigned i, char *name, unsig
       if (fw_names())
          return -1;
       s = g_fwn1;
-   } else if (i == 1 && g_fw_alt && g_fwn2[8]) {
+   } else if (i == 1 && g_fw_alt && g_fwn2_set) {
       /* mode 1: the second file only when the first did not come; mode 2: always */
       if (g_fw_alt == 1 && m->svc->file_get(m, g_fwn1, NULL) != NULL)
          return -1;

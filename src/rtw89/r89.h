@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
  * r89.h - Realtek RTL8852AE (Wi-Fi 6 / AX, PCIe 10EC:8852 & 10EC:A85A)
- *         internal definitions for OS/2 native driver (RTLWIFI.OS2).
+ *         internal definitions for OS/2 native driver (RTLWIFI32.OS2).
  *
  * Register definitions, bitfields, descriptor layouts, and H2C formats
  * derived from Linux drivers/net/wireless/realtek/rtw89 (GPL-2.0 / BSD-3-Clause,

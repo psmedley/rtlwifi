@@ -1,5 +1,5 @@
 /* RTWMAC.CMD - one-time helper: copy the adapter's real MAC into PROTOCOL.INI as NETADDRESS
-   (RTLWIFI unified driver: the section is taken from the DRIVER= line of the status text).
+   (RTLWIFI32 unified driver: the section is taken from the DRIVER= line of the status text).
    Run it after the firmware file was copied and the adapter is READY (the status text shows HWMAC=...).
    Usage: RTWMAC [path-to-PROTOCOL.INI]   (default: \IBMCOM\PROTOCOL.INI on the boot drive) */
 parse arg ini

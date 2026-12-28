@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# wlink directives for RTLWIFI.OS2, the MAC32 build: an OS/2 LX Physical Device Driver for Realtek PCIe WiFi adapters
+# wlink directives for RTLWIFI32.OS2, the MAC32 build: an OS/2 LX Physical Device Driver for Realtek PCIe WiFi adapters
 # whose only 16-bit code is the MAC32 template header (m32hdr.asm).
 #   Object 1: DATA16 (device header WRND32$ at offset 0, INIT data)
 #   Object 2: CODE16 (strategy entry and ring-3 INIT: registration with \DEV\MAC32$)
@@ -7,9 +7,9 @@
 #   Object 4: DGROUP (32-bit flat data/BSS, KernVMLock'd)
 # m32hdr.obj MUST be first, end16.obj MUST be last.
 system os2v2 physdevice
-name RTLWIFI.OS2
-option quiet,map=RTLWIFI.map,verbose,caseexact,int,tog,dosseg,eliminate,nodefaultlibs,alignment=16
-option modname='RTLWIFI'
+name RTLWIFI32.OS2
+option quiet,map=RTLWIFI32.map,verbose,caseexact,int,tog,dosseg,eliminate,nodefaultlibs,alignment=16
+option modname='RTLWIF32'
 option description '@#psmedley:0.1.0-mac32#@##1## 07 Dec 2026 14:00:00     ARCAOS-DEV::en:US:2:::@@Realtek PCIe WiFi (MAC32, 32-bit) driver for OS/2 and ArcaOS'
 segment class 'DATA16' shared
 segment class 'DATA'   shared

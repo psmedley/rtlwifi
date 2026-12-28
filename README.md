@@ -1,8 +1,8 @@
-# RTLWIFI - Realtek PCIe WiFi for OS/2 and ArcaOS
+# RTLWIFI32 - Realtek PCIe WiFi for OS/2 and ArcaOS
 
 > Branch `mac32`: a pure 32-bit build on the MAC32 interface instead of NDIS; see [docs/MAC32.md](docs/MAC32.md). Experimental and untested on hardware.
 
-One native mixed 16/32-bit OS/2 physical device driver (`RTLWIFI.OS2`) supporting six Realtek PCI Express WiFi chipset families (mini PCIe and M.2 cards):
+One native mixed 16/32-bit OS/2 physical device driver (`RTLWIFI32.OS2`) supporting six Realtek PCI Express WiFi chipset families (mini PCIe and M.2 cards):
 
 | Adapter | PCI id | Band / PHY | Firmware | Back end | Status |
 |---|---|---|---|---|---|
@@ -54,8 +54,8 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
 
 ## Install
 
-1. Copy `bin\RTLWIFI.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, 
-2. Copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI`:
+1. Copy `bin\RTLWIFI32.OS2` and `bin\RTLWIFI.NIF` to `C:\IBMCOM\MACS`, 
+2. Copy the firmware file(s) for your card(s) from `bin\firmware\` to `C:\IBMCOM\MACS\RTLWIFI32`:
    * RTL8191SE / RTL8192SE: `bin\firmware\RTL8192S.FW`
    * RTL8723AE: `bin\firmware\RTL8723A.FW` and `bin\firmware\RTL8723B.FW`
    * RTL8821AE: `bin\firmware\RTL8821AE.FW`
@@ -67,10 +67,10 @@ Not done: 40 / 80 MHz on RTL8723AE and RTL8821AE, transmit at HT / VHT / HE rate
    `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
 
 **Boot-time firmware switches (`CONFIG.SYS` `DEVICE=` line):**
-* Default (`/F3` or `/F`): loads the card's firmware from `\IBMCOM\MACS\RTLWIFI\` during `CMD_INIT` and brings up the hardware (including MSI/IRQ and real eFuse MAC) during `CMD_INITCOMPLETE`, before `NETBIND.EXE`.
+* Default (`/F3` or `/F`): loads the card's firmware from `\IBMCOM\MACS\RTLWIFI32\` during `CMD_INIT` and brings up the hardware (including MSI/IRQ and real eFuse MAC) during `CMD_INITCOMPLETE`, before `NETBIND.EXE`.
 * `/F2`: loads firmware at `CMD_INIT` and brings up hardware polled at `CMD_INITCOMPLETE`, deferring context hook + MSI/IRQ attach until the first post-boot `\DEV\WRND32$` access.
 * `/F1`: loads firmware at `CMD_INIT` only (hardware bring-up deferred until first `\DEV\WRND32$` request).
-* `/NOFW` (or `/F0`): disables boot-time firmware loading; falls back to copying the `.FW` file to `\DEV\WRND32$` in `STARTUP.CMD` (see `install\STARTUP.CMD.example`; if firmware is missing from `\IBMCOM\MACS\RTLWIFI\` at boot, the driver also falls back gracefully without failing to load).
+* `/NOFW` (or `/F0`): disables boot-time firmware loading; falls back to copying the `.FW` file to `\DEV\WRND32$` in `STARTUP.CMD` (see `install\STARTUP.CMD.example`; if firmware is missing from `\IBMCOM\MACS\RTLWIFI32\` at boot, the driver also falls back gracefully without failing to load).
 
 Firmware, all Realtek's from linux-firmware (the files Linux loads for these chips), redistributed under `bin\firmware\LICENCE.rtlwifi_firmware.txt`:
 
@@ -87,11 +87,11 @@ Firmware, all Realtek's from linux-firmware (the files Linux loads for these chi
 The driver prints its findings at boot without `/V` (silence them with `/Q`):
 
 ```
-RTLWIFI: found 10EC:8852 bus 03 dev 00 fn 0 IRQ 0B registers at F7D00000
-RTLWIFI: ready; firmware loaded at boot (hardware bring-up at INITCOMPLETE).
+RTLWIFI32: found 10EC:8852 bus 03 dev 00 fn 0 IRQ 0B registers at F7D00000
+RTLWIFI32: ready; firmware loaded at boot (hardware bring-up at INITCOMPLETE).
 ```
 
-* **No `RTLWIFI:` line at all**: the driver was not loaded or did not get as far as printing. Check the `DEVICE=` line (full path) and that it comes after `PROTMAN.OS2` and the other NDIS lines. `/B` makes the driver beep the number of the step it reached (n short beeps, a pause, again) - the last group counted is where it stopped; `/S1` ... `/S9` end the start-up after that step (to find a step that hangs the boot).
+* **No `RTLWIFI32:` line at all**: the driver was not loaded or did not get as far as printing. Check the `DEVICE=` line (full path) and that it comes after `PROTMAN.OS2` and the other NDIS lines. `/B` makes the driver beep the number of the step it reached (n short beeps, a pause, again) - the last group counted is where it stopped; `/S1` ... `/S9` end the start-up after that step (to find a step that hangs the boot).
 * **"no supported Realtek adapter found"**: OS/2 does not see a supported card (`pci.exe` / Hardware Manager will confirm the PCI ID).
 * **Loaded, but `STATE=0000 DOWN` and `FWFILE ... missing` after the STARTUP.CMD copy**: the firmware was not accepted. The `WRITE` line of `copy \DEV\WRND32$ con` says why: `head=` is the first four bytes of what was written (`9281` = 8191SE/8192SE, `0123` = 8723A A-cut, `0223` = 8723A B-cut, `0121` = 8821AE, `2188` = 8821CE, `2288` = 8822CE, `FF..` = 8852AE multi-FW container), `kind=1` is matching firmware, `kind=2` is firmware for another chipset/cut (ignored), `kind=3` is text, `err=1 rc=2` means no memory for it. No `WRITE streams=0001` at all means the copy never reached the driver.
 * **Joins, then drops**: the `EV` lines of the status text are a log of the link (time in ms, code, argument; the codes are in `src/wlan/wlan.h`): who asked to leave (the host, the AP with its reason code, or the driver's own beacon timeout) and what happened before. Send the whole status text taken right after a drop.
@@ -169,7 +169,7 @@ src/rtw/       RTL8821AE back end (g_rtw_ops)
 src/rtw88/     RTL8821CE (g_r88_ops) and RTL8822CE (g_r8822c_ops) back ends
 src/rtw89/     RTL8852AE back end (g_r89_ops)
 install/       PROTOCOL.INI.example, STARTUP.CMD.example, RTWMAC.CMD
-bin/           RTLWIFI.OS2, RTLWIFI.NIF
+bin/           RTLWIFI32.OS2, RTLWIFI.NIF
 bin/firmware/  RTL8192S.FW, RTL8723A.FW, RTL8723B.FW, RTL8821AE.FW, RTL8821CE.FW, RTL8822CE.FW, RTL8852AE.FW, firmware licence
 docs/          ARCHITECTURE.md, RTL8723AE.md, RTL8821CE.md, RTL8852AE.md
 tests/         Host tests (wlan/sta.c LLC + BA reorder, rtw89 firmware container parser)

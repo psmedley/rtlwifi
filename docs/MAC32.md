@@ -1,6 +1,6 @@
 # MAC32 build (branch `mac32` of rtlwifi)
 
-This branch builds `RTLWIFI.OS2` as a pure 32-bit driver on the **MAC32** interface (draft 0.6, interface 1.2, of the OS2TCPIP project;
+This branch builds `RTLWIFI32.OS2` as a pure 32-bit driver on the **MAC32** interface (draft 0.6, interface 1.2, of the OS2TCPIP project;
 the interface header `src/os2/mac32.h` and the template header are under 0BSD, copy in `docs/mac32/`).
 
 **Status: builds and links with Open Watcom 2.0; not run on OS/2 hardware or against a MAC32 stack.** The host-side tests
@@ -35,10 +35,10 @@ hands it to PROTMAN, and `mac32_init` takes it with `file_get` into the same blo
 the adapter (so the MAC address is known before the stack binds) and gives the file back.
 
 The back end names its files (`hw_boot_fw_files`; the same names the 16-bit build read at boot). Put them in a folder
-`RTLWIFI` beside `RTLWIFI.OS2`:
+`RTLWIFI32` beside `RTLWIFI32.OS2`:
 
-    C:\IBMCOM\MACS\RTLWIFI.OS2
-    C:\IBMCOM\MACS\RTLWIFI\RTL8821AE.FW (or RTL8821AU.FW), RTL8821CE.FW, RTL8822CE.FW, RTL8723A.FW + RTL8723B.FW,
+    C:\IBMCOM\MACS\RTLWIFI32.OS2
+    C:\IBMCOM\MACS\RTLWIFI32\RTL8821AE.FW (or RTL8821AU.FW), RTL8821CE.FW, RTL8822CE.FW, RTL8723A.FW + RTL8723B.FW,
                               RTL8852AE.FW, the RTL8192SE file ...
 
 Mode 0: one file. Mode 1: the second only if the first did not come (`fw_name` asks `file_get` before naming it).
