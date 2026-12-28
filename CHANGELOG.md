@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0-mac32 (branch `mac32`, 2026-12-28) - experimental, untested on hardware
+
+A pure 32-bit build on the MAC32 interface 1.2 (OS2TCPIP draft 0.7; `docs/MAC32.md`) instead of NDIS 2.0.1, for all back ends.
+
+* The only 16-bit code is `src/os2/m32hdr.asm` (template port; WRND32$ GenMAC device kept). `ndis.c`, `ndis16.asm`,
+  `startup16.asm`, `rt32.asm`, `strat.c` are gone; `m32.c` has `mac32_init` / `mac32_strategy` and the ops; PCI, MMIO, IRQ,
+  the deferred service and the DMA pool use the MAC32 services.
+* Firmware from PROTMAN (`fw_name` / `file_get`, OS2TCPIP 1.0.0.18) from `RTLWIFI\` beside the driver, with the back end's
+  own names and modes; the `copy \DEV\WRND32$` way stays as a fallback.
+* MSI through `irq_attach_msi` with the legacy line as fallback (`MSI = 0` turns it off). Resource Manager registration is
+  dropped. `/F`, `/NOFW`, `/W`, `/S` switches have no effect.
+* Needs OS2TCPIP 1.0.0.17 or later (1.0.0.18 for firmware). The `main` NDIS build is unchanged.
+
 ## 0.1.0 (2026-12-08)
 
 Driver renamed from `RTL8821.OS2` (`RTL8821_NIF`) to **`RTLWIFI.OS2`** (`RTLWIFI_NIF`), unifying five Realtek PCIe

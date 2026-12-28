@@ -36,6 +36,7 @@
    ; (RTL8723AE and RTL8821AE always run 20 MHz). Set 20 if a link with a 40 / 80 MHz AP is unstable.
    ; MAXWIDTH = 20
 
-   ; Optional: 0 turns off MSI (legacy IRQ is used) or Resource Manager registration (default 1 for both).
+   ; Optional: MSI = 0 turns off message-signalled interrupts (MAC32 build: default 1, asks PROTMAN for an MSI vector, needs
+   ; OS2TCPIP 1.0.0.17, falls back to the legacy line). RM is ignored (no Resource Manager service in MAC32).
    ; MSI = 0
    ; RM = 0

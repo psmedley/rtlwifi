@@ -1,17 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# wlink directives for RTLWIFI.OS2 (unified mixed 16/32-bit OS/2 LX Physical Device Driver
-# for Realtek PCIe WiFi adapters: RTL8191SE/8192SE, RTL8723AE, RTL8821AE, RTL8821CE, RTL8822CE, RTL8852AE).
-# Modeled on uniaud32, MultiMac, and psmedley/iwlwifi (exp/mixed-16-32):
-#   Object 1: DATA16 (device headers RTWHLP$ -> WRND32$ at offset 0, NDIS 2.0.1 tables)
-#   Object 2: CODE16 (16-bit stubs, Ring-3 INIT helper, NDIS thunks, DevHlp trampoline)
+# wlink directives for RTLWIFI.OS2, the MAC32 build: an OS/2 LX Physical Device Driver for Realtek PCIe WiFi adapters
+# whose only 16-bit code is the MAC32 template header (m32hdr.asm).
+#   Object 1: DATA16 (device header WRND32$ at offset 0, INIT data)
+#   Object 2: CODE16 (strategy entry and ring-3 INIT: registration with \DEV\MAC32$)
 #   Object 3: CGROUP (32-bit flat code, KernVMLock'd)
 #   Object 4: DGROUP (32-bit flat data/BSS, KernVMLock'd)
-# startup16.obj MUST be first, end16.obj MUST be last.
+# m32hdr.obj MUST be first, end16.obj MUST be last.
 system os2v2 physdevice
 name RTLWIFI.OS2
 option quiet,map=RTLWIFI.map,verbose,caseexact,int,tog,dosseg,eliminate,nodefaultlibs,alignment=16
 option modname='RTLWIFI'
-option description '@#psmedley:0.1.0#@##1## 07 Dec 2026 14:00:00     ARCAOS-DEV::en:US:2:::@@Realtek PCIe WiFi (mixed 16/32) driver for OS/2 and ArcaOS'
+option description '@#psmedley:0.1.0-mac32#@##1## 07 Dec 2026 14:00:00     ARCAOS-DEV::en:US:2:::@@Realtek PCIe WiFi (MAC32, 32-bit) driver for OS/2 and ArcaOS'
 segment class 'DATA16' shared
 segment class 'DATA'   shared
 segment class 'CONST'  shared
@@ -21,6 +20,7 @@ import DOS32FLATDS             DOSCALLS.370
 import DOSOPEN                 DOSCALLS.70
 import DOSCLOSE                DOSCALLS.59
 import DOSREAD                 DOSCALLS.137
+import DOSCHGFILEPTR           DOSCALLS.58
 import DOSWRITE                DOSCALLS.138
 import DOSDEVIOCTL             DOSCALLS.53
 
@@ -28,10 +28,6 @@ import KernBlock               KEE.30
 import KernWakeup              KEE.31
 import KernThunkStackTo16      KEE.40
 import KernThunkStackTo32      KEE.41
-import KernSerialize16BitDD    KEE.42
-import KernUnserialize16BitDD  KEE.43
-import KernArmHook             KEE.44
-import KernAllocateContextHook KEE.45
 import KernCopyIn              KEE.50
 import KernCopyOut             KEE.51
 import KernVMAlloc             KEE.60
@@ -42,10 +38,9 @@ import KernLinToPageList       KEE.64
 import KernSelToFlat           KEE.66
 import _KernSISData            KEE.90
 
-file obj/startup16.obj
-file obj/ndis16.obj
-file obj/rt32.obj
-file obj/strat.obj
+file obj/m32hdr.obj
+file obj/rtprim.obj
+file obj/m32.obj
 file obj/pci.obj
 file obj/mem.obj
 file obj/rtl_mux.obj
@@ -82,7 +77,6 @@ file obj/r89_phy.obj
 file obj/r89_hal.obj
 file obj/r89_sta.obj
 file obj/sta.obj
-file obj/ndis.obj
 file obj/genmac.obj
 file obj/dbg.obj
 file obj/end16.obj

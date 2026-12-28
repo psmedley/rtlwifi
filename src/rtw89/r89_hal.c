@@ -574,7 +574,7 @@ static int r89_hw_up(void)
     g_hw_state = g89_step = 10;
     (void)r89_efuse_read(g_hw_mac);
     if (g89_ef_ok)
-        ndis_adopt_hw_mac(g_hw_mac);
+        os_adopt_hw_mac(g_hw_mac);
     r89_xtal_init();
 
     g_hw_state = g89_step = 11;

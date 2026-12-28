@@ -469,7 +469,7 @@ static int rtw_hw_up(void)
       return fail("MAC power-on / LLT failed (step, LLT entry)", ((ULONG)g_pwr_fail << 16) | g_llt_fail);
    step(7);
    rtw_efuse_load();
-   ndis_adopt_hw_mac(g_hw_mac);
+   os_adopt_hw_mac(g_hw_mac);
    step(8);
    rtw_w8(REG_SYS_CFG, (UCHAR)(rtw_r8(REG_SYS_CFG) & 0x7F));
    g_h2c_box = 0;

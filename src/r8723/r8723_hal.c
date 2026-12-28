@@ -500,7 +500,7 @@ static int r8723_hw_up(void)
    g_hw_state = g8723_step = 10;
    r8723_efuse_load();
    if (g8723_ef_ok)
-      ndis_adopt_hw_mac(g_hw_mac);
+      os_adopt_hw_mac(g_hw_mac);
    for (i = 0; i < 6; i++)
       r23_w8((USHORT)(R23_MACID + i), g_mymac[i]);
 

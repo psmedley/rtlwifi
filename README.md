@@ -1,5 +1,7 @@
 # RTLWIFI - Realtek PCIe WiFi for OS/2 and ArcaOS
 
+> Branch `mac32`: a pure 32-bit build on the MAC32 interface instead of NDIS; see [docs/MAC32.md](docs/MAC32.md). Experimental and untested on hardware.
+
 One native mixed 16/32-bit OS/2 physical device driver (`RTLWIFI.OS2`) supporting six Realtek PCI Express WiFi chipset families (mini PCIe and M.2 cards):
 
 | Adapter | PCI id | Band / PHY | Firmware | Back end | Status |

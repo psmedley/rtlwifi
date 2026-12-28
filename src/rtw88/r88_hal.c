@@ -970,7 +970,7 @@ static int r88_hw_up(void)
       return fail("firmware download failed (FWERR in the status)", (ULONG)g88_fw_err);
    step(6);
    efuse_read();
-   ndis_adopt_hw_mac(g_hw_mac);
+   os_adopt_hw_mac(g_hw_mac);
    if (g88_is_8822c) {
       if (g88_rfe == 5)
          w32_mask(REG_ANAPARSW_MAC_0, 0x30000000UL, 1UL);

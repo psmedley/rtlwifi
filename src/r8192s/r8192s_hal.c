@@ -583,7 +583,7 @@ static int r8192s_hw_up(void)
    r8192s_efuse_load();
    g_hw_nss = (UCHAR)(g92s_rf_type == R92S_RF_2T2R ? 2 : 1);
    if (g92s_ef_ok)
-      ndis_adopt_hw_mac(g_hw_mac);
+      os_adopt_hw_mac(g_hw_mac);
 
    g_hw_state = g92s_step = 6;
    r8192s_trx_init();
