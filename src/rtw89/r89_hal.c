@@ -740,5 +740,6 @@ const hw_ops_t g_r89_ops = {
     r89_hw_mgmt_tx,
     r89_hw_key_set,
     r89_hw_key_clear,
-    r89_hw_data_tx
+    r89_hw_data_tx,
+    r89_tx_room
 };

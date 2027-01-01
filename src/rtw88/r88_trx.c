@@ -190,6 +190,14 @@ static USHORT q_free(txq_t *t)
    return (USHORT)(t->n - t->wp + rp - 1);
 }
 
+/* Room on the data queue: one free descriptor. Advisory, read without the ring lock. */
+int r88_tx_room(void)
+{
+   if (!g88_trx_on)
+      return 1;
+   return q_free(&g_q[Q_BE]) ? 1 : 0;
+}
+
 /* the 48-byte TX descriptor (rtw_tx_fill_tx_desc) */
 static void txd_fill(UCHAR FAR *d, USHORT len, UCHAR qsel, UCHAR rate, USHORT flags, USHORT seq)
 {

@@ -11,6 +11,8 @@ A pure 32-bit build on the MAC32 interface 1.2 (OS2TCPIP draft 0.7; `docs/MAC32.
   own names and modes; the `copy \DEV\WRND32$` way stays as a fallback.
 * MSI through `irq_attach_msi` with the legacy line as fallback (`MSI = 0` turns it off). Resource Manager registration is
   dropped. `/F`, `/NOFW`, `/W`, `/S` switches have no effect.
+* `tx_ready` (MAC32 draft 0.9: "there is room now"): after a BUSY it is called only when the back end's data queue has a free
+  entry (`hw_tx_room`, per back end, read from the ring), with `poll` (about once a second) as the safety net.
 * The NIF file is `RTLWIF32.NIF` and the driver `RTLWIF32.OS2` (8.3 names); NIF section and PROTOCOL.INI names (`RTLWIFI_NIF`) are unchanged.
 * Needs OS2TCPIP 1.0.0.17 or later (1.0.0.18 for firmware). The `main` NDIS build is unchanged.
 

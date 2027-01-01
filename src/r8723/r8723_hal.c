@@ -689,4 +689,5 @@ const hw_ops_t g_r8723_ops = {
    r8723_hw_key_set,
    r8723_hw_key_clear,
    r8723_hw_data_tx,
+   r8723_tx_room,
 };

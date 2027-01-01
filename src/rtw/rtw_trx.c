@@ -186,6 +186,16 @@ USHORT rtw_hw_irq(void)
 /* ---- transmit ----------------------------------------------------------------------------------------------
  * One frame: the 802.11 header h, an optional 8-byte CCMP header iv, the body b; copied into the entry's buffer.
  * 0 = queued, -2 = the ring is full (or this CPU is already in here), -1 = too long. */
+/* Room on the data ring: the oldest entry has been sent (its OWN bit is clear). Advisory, read without the ring lock. */
+int rtw_tx_room(void)
+{
+   txq_t *t = &g_txq[TXQ_BE];
+
+   if (!g_trx_on)
+      return 1;
+   return (get32(DPTR(t->ring) + t->head * TXD_SIZE) & TXD_OWN) ? 0 : 1;
+}
+
 int rtw_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *b, USHORT bl, UCHAR rate, USHORT flags)
 {
    USHORT q = (qsel == QSLT_MGNT) ? TXQ_MG : TXQ_BE;

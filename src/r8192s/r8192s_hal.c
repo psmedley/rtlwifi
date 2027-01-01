@@ -818,4 +818,5 @@ const hw_ops_t g_r8192s_ops = {
    r8192s_hw_key_set,
    r8192s_hw_key_clear,
    r8192s_hw_data_tx,
+   r8192s_tx_room,
 };

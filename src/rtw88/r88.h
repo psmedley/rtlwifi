@@ -328,6 +328,7 @@ int    r88_rsvd_page(UCHAR FAR *data, USHORT len);   /* one frame through the be
 UCHAR FAR *r88_rsvd_buf(void);                  /* the beacon buffer's payload (fill it, then r88_rsvd_kick)  */
 int    r88_rsvd_kick(USHORT len);
 int    r88_h2c_frame(UCHAR FAR *pkt, USHORT len);    /* the H2C ring                                          */
+int    r88_tx_room(void);
 int    r88_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *b, USHORT bl, UCHAR rate,
                     USHORT flags);              /* management (QSEL_MGMT) or data (QSEL_TID0); 0 queued, -2 full */
 #define TXF_BCAST    0x0001

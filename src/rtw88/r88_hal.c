@@ -1172,7 +1172,8 @@ const hw_ops_t g_r88_ops = {
    r88_hw_mgmt_tx,
    r88_hw_key_set,
    r88_hw_key_clear,
-   r88_hw_data_tx
+   r88_hw_data_tx,
+   r88_tx_room
 };
 
 const hw_ops_t g_r8822c_ops = {
@@ -1199,5 +1200,6 @@ const hw_ops_t g_r8822c_ops = {
    r88_hw_mgmt_tx,
    r88_hw_key_set,
    r88_hw_key_clear,
-   r88_hw_data_tx
+   r88_hw_data_tx,
+   r88_tx_room
 };

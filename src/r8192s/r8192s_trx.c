@@ -201,6 +201,16 @@ int r8192s_tx_fw_chunk(ULONG phys, USHORT len, UCHAR last_ini)
 }
 
 /* ---- transmit (rtl8192se/trx.c rtl92se_tx_fill_desc) ---------------------------------------------- */
+/* Room on the data ring (the oldest entry is sent); advisory, without the ring lock. */
+int r8192s_tx_room(void)
+{
+   txq92s_t *t = &g_txq[TXQ_BE];
+
+   if (!g92s_trx_on)
+      return 1;
+   return (get32(DPTR(t->ring) + t->head * R92S_TXD_SIZE) & R92S_DESC_OWN) ? 0 : 1;
+}
+
 int r8192s_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *b, USHORT bl,
                     UCHAR rate, USHORT flags)
 {

@@ -677,5 +677,6 @@ const hw_ops_t g_rtw_ops = {
    rtw_hw_mgmt_tx,
    rtw_hw_key_set,
    rtw_hw_key_clear,
-   rtw_hw_data_tx
+   rtw_hw_data_tx,
+   rtw_tx_room
 };

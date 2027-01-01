@@ -261,6 +261,7 @@ int    r8192s_trx_alloc(void);
 void   r8192s_trx_init(void);
 void   r8192s_trx_desa(void);
 int    r8192s_tx_fw_chunk(ULONG phys, USHORT len, UCHAR last_ini);
+int    r8192s_tx_room(void);
 int    r8192s_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv,
                        UCHAR FAR *b, USHORT bl, UCHAR rate, USHORT flags);
 void   r8192s_irq_enable(void);

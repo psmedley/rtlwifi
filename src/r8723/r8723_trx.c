@@ -143,6 +143,16 @@ void r8723_trx_desa(void)
 }
 
 /* ---- transmit (rtl8723ae/trx.c rtl8723e_tx_fill_desc) --------------------------------------------- */
+/* Room on the data ring (the oldest entry is sent); advisory, without the ring lock. */
+int r8723_tx_room(void)
+{
+   txq23_t *t = &g_txq[TXQ_BE];
+
+   if (!g8723_trx_on)
+      return 1;
+   return (get32(DPTR(t->ring) + t->head * R23_TXD_SIZE) & R23_DESC_OWN) ? 0 : 1;
+}
+
 int r8723_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *b, USHORT bl,
                    UCHAR rate, USHORT flags)
 {

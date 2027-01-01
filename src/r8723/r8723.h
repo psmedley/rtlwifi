@@ -184,6 +184,7 @@ void   r8723_trx_init(void);
 void   r8723_trx_desa(void);
 void   r8723_irq_enable(void);
 void   r8723_irq_disable(void);
+int    r8723_tx_room(void);
 int    r8723_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *b, USHORT bl,
                       UCHAR rate, USHORT flags);
 #define R23_TXF_BCAST        0x0001

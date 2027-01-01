@@ -474,6 +474,17 @@ void r89_reclaim_rpq(void)
     rt_irq_restore(fl);
 }
 
+/* Room on the data channel: the write pointer has not caught up with the hardware's read pointer. Advisory. */
+int r89_tx_room(void)
+{
+    r89_tx_ring_t *r = &g89_tx[R89_TXCH_ACH0];
+
+    if (!r->len)
+        return 1;
+    r89_reclaim_txbd((int)R89_TXCH_ACH0);
+    return (((r->wp + 1U) % r->len) != r->rp) ? 1 : 0;
+}
+
 int r89_tx_submit(UCHAR ch_dma, UCHAR qsel, USHORT rate, UCHAR bw,
                   int use_rate, int is_bmc, int sec_type, UCHAR sec_cam_idx,
                   const UCHAR *hdr, USHORT hlen, const UCHAR *iv8,

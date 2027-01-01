@@ -389,7 +389,10 @@ void os_rx_flush(void)
       g_rxpend = 0;
       SVC->rx_deliver(M);
    }
-   if (g_txwait) {
+   /* tx_ready means "there is room now" (MAC32 0.9): only when the data queue has a free entry, or the stack and the card go
+    * round in a loop (BUSY, tx_ready, BUSY ...). The back ends answer from their ring's read pointer; m32_poll is the net
+    * under this (about once a second, whatever the ring says). */
+   if (g_txwait && hw_tx_room()) {
       g_txwait = 0;
       SVC->tx_ready(M);
    }
@@ -498,6 +501,10 @@ static void MAC32_CALL m32_poll(struct mac32 *m)
    (void)m;
    if (g_hw_ready)
       hw_service();
+   if (g_open && g_txwait) {                    /* the safety net: a wake the ring check missed */
+      g_txwait = 0;
+      SVC->tx_ready(M);
+   }
    os_rx_flush();
    os_link_check();
 }

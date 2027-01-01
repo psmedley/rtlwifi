@@ -624,6 +624,7 @@ void   r89_pci_deinit(void);
 void   r89_pci_enable_intr(void);
 void   r89_pci_disable_intr(void);
 int    r89_tx_fwcmd(const UCHAR *buf, USHORT len, int is_fwdl);
+int    r89_tx_room(void);
 int    r89_tx_submit(UCHAR ch_dma, UCHAR qsel, USHORT rate, UCHAR bw,
                      int use_rate, int is_bmc, int sec_type, UCHAR sec_cam_idx,
                      const UCHAR *hdr, USHORT hlen, const UCHAR *iv8,

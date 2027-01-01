@@ -37,6 +37,7 @@ typedef struct hw_ops_s {
    int    (*key_set)(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx);
    int    (*key_clear)(USHORT pairwise, UCHAR idx);
    int    (*data_tx)(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags);
+   int    (*tx_room)(void);                    /* 1 = the data queue has room (advisory, no lock); NULL = always */
 } hw_ops_t;
 
 extern const hw_ops_t g_rtw_ops;                /* RTL8821AE back end (src/rtw/)                     */
@@ -95,5 +96,6 @@ int    hw_key_clear(USHORT pairwise, UCHAR idx);
 #define HWTX_PROTECT    0x0001
 #define HWTX_EAPOL      0x0002
 int    hw_data_tx(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags);
+int    hw_tx_room(void);                              /* 1 = a data frame would find room (MAC32 tx_ready)  */
 
 #endif

@@ -212,6 +212,7 @@ void   rtw_trx_init(void);                      /* rings back to the start (ever
 void   rtw_trx_desa(void);                      /* ring addresses into the chip                               */
 void   rtw_irq_enable(void);
 void   rtw_irq_disable(void);
+int    rtw_tx_room(void);
 int    rtw_tx_frame(UCHAR qsel, UCHAR FAR *h, USHORT hl, UCHAR FAR *iv, UCHAR FAR *b, USHORT bl,
                     UCHAR rate, USHORT flags);   /* 0 queued, -2 ring full, -1 bad                             */
 #define TXF_BCAST    0x0001

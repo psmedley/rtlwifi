@@ -115,6 +115,11 @@ int    hw_data_tx(UCHAR *hdr, USHORT hlen, UCHAR *body, USHORT blen, USHORT flag
    return g_hw ? g_hw->data_tx(hdr, hlen, body, blen, flags) : -1;
 }
 
+int hw_tx_room(void)
+{
+   return (g_hw && g_hw->tx_room) ? g_hw->tx_room() : 1;
+}
+
 /* Receive BA is handled autonomously by both chips' MACs + wlan/sta.c reorder buffer; TX aggregation is not offered. */
 int    hw_ba_start(UCHAR tid, USHORT ssn, USHORT win)            { (void)tid; (void)ssn; (void)win; return 0; }
 int    hw_ba_stop(UCHAR tid)                                     { (void)tid; return 0; }
